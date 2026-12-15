@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PEC Connect API
 
-## Getting Started
+Standalone Next.js App Router API server for PEC Connect. It has no application UI; `/api/health`, `/api/v1/health`, and `/docs` are the public utility routes. Protected API routes use Supabase bearer tokens.
 
-First, run the development server:
+## Local setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+Requirements: Node.js 22.13+ and a Supabase project with database access.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Copy `.env.example` to `.env.local` and fill in the values.
+2. Install dependencies with `npm install`.
+3. For a local Supabase database, start Supabase and apply migrations plus seeds:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+   ```powershell
+   npx supabase start
+   npx supabase db reset
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   For a hosted database, link the project and apply migrations with `npx supabase link --project-ref YOUR_PROJECT_REF` and `npx supabase db push`. Then run `npm run db:seed` only against a local Supabase URL; it creates throwaway sample accounts and content.
+4. Start the server with `npm run dev`. The API listens on `http://localhost:3000`.
+5. Run checks with `npm test`, `npm run lint`, and `npm run build`.
 
-## Learn More
+The `auth.users` trigger creates a profile and default privacy settings for each newly registered account. Existing Auth users created before applying the migration need corresponding profile rows.
 
-To learn more about Next.js, take a look at the following resources:
+## Environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_URL` | Supabase project URL |
+| `SUPABASE_ANON_KEY` | Server-side user-scoped Supabase client |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only system/admin operations; never expose to the frontend |
+| `FRONTEND_URL` | Single allowed browser origin |
+| `PEC_EMAIL_DOMAINS` | Comma-separated auto/OTP verification domains; defaults to `pec.edu.in` |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Distributed rate-limit storage |
+| `RESEND_API_KEY`, `EMAIL_FROM` | OTP email delivery |
+| `CRON_SECRET` | Bearer secret for `/api/v1/cron/expire-bookings` |
+| `TERMS_VERSION`, `PRIVACY_VERSION` | Current versions required for verified members |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+No in-memory rate-limit fallback is used. OTP and booking-write endpoints return `503 RATE_LIMIT_UNAVAILABLE` until Upstash is configured.
 
-## Deploy on Vercel
+## Authentication provider configuration
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+In Supabase Dashboard → Authentication → Providers:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Enable Google and configure the Google OAuth client ID/secret. Add the Supabase callback URL shown by the provider setup to the Google OAuth client's authorized redirect URIs.
+2. Enable LinkedIn OIDC (`linkedin_oidc`) and configure the LinkedIn client credentials and callback URL shown by Supabase. In the LinkedIn developer portal, enable the OIDC sign-in product and allow the same callback URL.
+3. Add the frontend origin and any local development callback URLs to Supabase's Authentication URL Configuration.
+4. The frontend completes OAuth with Supabase and sends the resulting access token as `Authorization: Bearer <token>` to this API. This API never accepts passwords or trusts a client-supplied Google hosted-domain claim. Google verification requires a Supabase-verified email, the trusted Google provider identity, and a server-side domain allowlist match.
+
+Provider dashboard labels and callback URLs may vary with Supabase and identity-provider updates; use the exact callback URL displayed by the current Supabase project.
+
+## API and security notes
+
+- The OpenAPI document is served as JSON from `/docs`.
+- User-scoped database operations use the request's bearer JWT. Explicit system paths (OTP issuance/consumption, moderation decisions, booking transactions, and scheduled expiry) use the service-role client or narrowly granted database functions.
+- The database migration enables RLS on all Phase 1 tables, limits profile columns available to authenticated clients, masks directory fields through a view, and keeps verification proofs in a private bucket.
+- The shared auth wrapper enforces account status, verification gates, and current consent versions.
+- Rate limit policy is server-side in `src/lib/ratelimit.ts`; per-user and per-IP keys are used for write paths implemented so far.
+- Error responses use `{ "error": { "code": "...", "message": "..." } }`; request IDs are returned in `X-Request-Id`.
+
+## Assumptions
+
+- Only `pec.edu.in` is an automatic/OTP verification domain by default; institutions can be added through `PEC_EMAIL_DOMAINS`.
+- A user is considered a recent alumnus if they graduated in the current year or either of the prior two years; older alumni are established. Entrepreneur status requires a privileged administrative update.
+- Google auto-verification is based on Supabase's server-verified provider identity and confirmed email, not the browser's OAuth claims.
+- The seed script is restricted to local Supabase hosts, creates throwaway sample accounts with random passwords, and seeds sample communities, posts, a mentor, availability, and a referral.
+- Private manual-review proof uploads are limited to PDF/JPEG/PNG and 10 MiB. Admin reviewers can request a short-lived signed URL for a submitted proof.
+- Account removal should be run through Supabase Auth deletion so dependent user data is removed via foreign-key cascades and audit history remains with a null actor.
+- LinkedIn OIDC works only after the provider is enabled in the target Supabase project and its redirect configuration is correct.
+
+## Phase 1 implementation status
+
+Implemented: schema/migration and local seed data; health and OpenAPI routes; bearer auth, role checks, verification/consent/account-status gates; Google-domain and PEC-email OTP verification; manual verification requests and admin decisions; profile, privacy, consent, onboarding, export, deletion, and introductions; member directory; communities and membership; posts, comments, helpful marks, and accepted answers; booking creation/transitions/reviews and scheduled expiry; mentor profile, availability, recurring rules, statistics, and reviews; referrals and applications; reports, moderation, appeals, notifications, admin users/statistics/audit routes; distributed rate limits and Resend email adapter.
+
+Verification completed locally: unit tests, TypeScript, lint, and production build. The Supabase migration has not been applied to a live/local database, and end-to-end tests against real Supabase RLS/storage are not included. Review those environment-dependent items before production deployment.

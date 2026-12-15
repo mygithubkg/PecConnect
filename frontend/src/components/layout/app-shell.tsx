@@ -12,15 +12,20 @@ import {
   Moon,
   Search,
   Settings,
+  ShieldCheck,
   Sun,
   UsersRound,
   X,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import type { Profile } from "@/lib/api/models";
+import { toast } from "sonner";
+import { listNotifications } from "@/lib/api/workspace";
 
 const navigation = [
   { href: "/home", label: "Home", icon: Home },
@@ -36,7 +41,7 @@ const mobileNavigation = [
   { href: "/communities", label: "Communities", icon: UsersRound },
   { href: "/mentors", label: "Mentors", icon: Compass },
   { href: "/referrals", label: "Referrals", icon: BriefcaseBusiness },
-  { href: "/profile", label: "Profile", icon: Settings },
+  { href: "/settings", label: "Profile", icon: Settings },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -55,17 +60,28 @@ function Brand() {
   );
 }
 
-export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) {
+function initials(name: string | null): string {
+  return name?.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "P";
+}
+
+export function AppShell({ children, profile }: Readonly<{ children: React.ReactNode; profile: Profile }>) {
   const pathname = usePathname();
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const unreadNotifications = useQuery({
+    queryKey: ["notifications", "unread-count"],
+    queryFn: () => listNotifications({ unread: "true", limit: 30 }),
+    staleTime: 30_000,
+  });
+  const unreadCount = unreadNotifications.data?.items.length ?? 0;
+  const unreadLabel = unreadCount === 30 ? "30+" : String(unreadCount);
 
   async function signOut() {
     const supabase = createBrowserSupabaseClient();
     const { error } = await supabase.auth.signOut();
     if (error) {
-      router.push("/login");
+      toast.error("We couldn’t sign you out. Please try again.");
       return;
     }
     router.push("/login");
@@ -117,14 +133,15 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Notifications"
+              aria-label={unreadCount ? `Notifications, ${unreadLabel} unread` : "Notifications"}
               onClick={() => router.push("/notifications")}
               className="notification-button"
             >
               <Bell />
+              {unreadCount > 0 && <span className="notification-badge" aria-hidden="true">{unreadLabel}</span>}
             </Button>
             <button type="button" className="profile-menu" onClick={() => router.push("/profile")}>
-              <span className="avatar-fallback" aria-hidden="true">P</span>
+              <span className="avatar-fallback" aria-hidden="true">{initials(profile.full_name)}</span>
               <span className="sr-only">Open profile</span>
             </button>
             <Button variant="ghost" size="sm" className="signout-button" onClick={signOut}>Sign out</Button>
@@ -142,9 +159,9 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
       <div className="content-grid app-layout">
         <aside className={cn("desktop-sidebar", menuOpen && "mobile-sidebar-open")} aria-label="Main navigation">
           <div className="sidebar-profile">
-            <span className="avatar-large" aria-hidden="true">P</span>
+            <span className="avatar-large" aria-hidden="true">{initials(profile.full_name)}</span>
             <div>
-              <strong>Your PEC community</strong>
+              <strong>{profile.full_name || "Your profile"}</strong>
               <span>Verified member</span>
             </div>
           </div>
@@ -162,6 +179,11 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
                 <span>{label}</span>
               </Link>
             ))}
+            {(profile.role === "admin" || profile.role === "moderator") && (
+              <Link href="/admin" aria-current={isActive(pathname, "/admin") ? "page" : undefined} className={cn("nav-link", isActive(pathname, "/admin") && "nav-link-active")}>
+                <ShieldCheck size={18} aria-hidden="true" /><span>Admin</span>
+              </Link>
+            )}
             <span className="nav-section-label nav-section-spaced">Account</span>
             <Link href="/settings" className={cn("nav-link", isActive(pathname, "/settings") && "nav-link-active")}>
               <Settings size={18} aria-hidden="true" /><span>Settings</span>

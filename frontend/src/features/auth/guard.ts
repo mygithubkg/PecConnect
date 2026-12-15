@@ -7,6 +7,15 @@ export type AccessRoute =
   | "/onboarding"
   | "/home";
 
+export function getAccessRedirect(
+  pathname: string,
+  nextRoute: AccessRoute | null,
+): AccessRoute | null {
+  if (!nextRoute) return null;
+  if (nextRoute === "/home") return isGateRoute(pathname) ? "/home" : null;
+  return pathname === nextRoute ? null : nextRoute;
+}
+
 export function getAccessRoute(
   profile: Profile | null,
   consents: ConsentRecord[],

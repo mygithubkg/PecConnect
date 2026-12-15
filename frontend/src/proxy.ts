@@ -34,14 +34,18 @@ export async function proxy(request: NextRequest) {
   });
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (pathname === "/login" && user) {
-    const home = request.nextUrl.clone();
-    home.pathname = "/home";
-    home.search = "";
-    const redirectResponse = NextResponse.redirect(home);
-    response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
-    return redirectResponse;
+  if (pathname === "/login") {
+    if (user) {
+      const home = request.nextUrl.clone();
+      home.pathname = "/home";
+      home.search = "";
+      const redirectResponse = NextResponse.redirect(home);
+      response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
+      return redirectResponse;
+    }
+    return response;
   }
+
   if (!user) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";

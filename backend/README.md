@@ -15,11 +15,11 @@ Requirements: Node.js 22.13+ and a Supabase project with database access.
    npx supabase db reset
    ```
 
-   For a hosted database, link the project and apply migrations with `npx supabase link --project-ref YOUR_PROJECT_REF` and `npx supabase db push`. Then run `npm run db:seed` only against a local Supabase URL; it creates throwaway sample accounts and content.
+   For a hosted database, link the project and apply migrations with `npx supabase link --project-ref YOUR_PROJECT_REF` and `npx supabase db push --remote`. Then run `npm run db:seed` only against a local Supabase URL; it creates throwaway sample accounts and content.
 4. Start the server with `npm run dev`. The API listens on `http://localhost:3000`.
 5. Run checks with `npm test`, `npm run lint`, and `npm run build`.
 
-The `auth.users` trigger creates a profile and default privacy settings for each newly registered account. Existing Auth users created before applying the migration need corresponding profile rows.
+The `auth.users` trigger creates a profile and default privacy settings for each newly registered account. The follow-up migration backfills those rows for Auth users that existed before the trigger was installed.
 
 ## Environment
 

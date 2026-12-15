@@ -610,6 +610,7 @@
     border: 0;
     background: var(--overlay);
   }
+}
 
   .auth-page {
     display: flex;
@@ -1295,6 +1296,7 @@
     }
   }
 
+  @media (max-width: 760px) {
   .mobile-tabbar {
     position: fixed;
     z-index: 30;

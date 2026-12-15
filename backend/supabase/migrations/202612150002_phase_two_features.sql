@@ -9,13 +9,24 @@ create table public.experiences (
   tags text[] not null default '{}',
   is_anonymous boolean not null default false,
   helpful_count integer not null default 0 check (helpful_count >= 0),
-  search_vector tsvector generated always as (
-    to_tsvector('simple', coalesce(company, '') || ' ' || coalesce(role_title, '') || ' ' ||
-      coalesce(title, '') || ' ' || coalesce(body, '') || ' ' || array_to_string(tags, ' '))
-  ) stored,
+  search_vector tsvector not null default ''::tsvector,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create or replace function public.update_experience_search_vector()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.search_vector := to_tsvector(
+    'simple'::regconfig,
+    coalesce(new.company, '') || ' ' || coalesce(new.role_title, '') || ' ' ||
+    coalesce(new.title, '') || ' ' || coalesce(new.body, '') || ' ' || array_to_string(new.tags, ' ')
+  );
+  return new;
+end;
+$$;
+create trigger experiences_update_search_vector
+  before insert or update of company, role_title, title, body, tags on public.experiences
+  for each row execute function public.update_experience_search_vector();
 create index experiences_search_idx on public.experiences using gin(search_vector);
 create index experiences_created_idx on public.experiences(created_at desc);
 
@@ -340,7 +351,7 @@ revoke all on function public.get_event_rsvp_counts(uuid[]) from public, anon;
 grant execute on function public.get_event_rsvp_counts(uuid[]) to authenticated, service_role;
 
 create or replace function public.get_leaderboard(p_since timestamptz, p_limit integer)
-returns table (position bigint, user_id uuid, full_name text, avatar_url text, score bigint)
+returns table ("position" bigint, user_id uuid, full_name text, avatar_url text, score bigint)
 language sql stable security definer set search_path = '' as $$
   with eligible as (
     select p.id, p.full_name, p.avatar_url,
@@ -505,7 +516,7 @@ create or replace view public.member_directory with (security_barrier = true) as
 select p.id, p.full_name, p.avatar_url, p.headline, p.bio, p.member_type, p.alumni_category, p.branch, p.degree,
   p.admission_year, p.graduation_year, p.current_year,
   case when p.id = auth.uid() or ps.company_visibility <> 'only_me' then p.current_company end as current_company,
-  case when p.id = auth.uid() or ps.company_visibility <> 'only_me' then p.current_role end as current_role,
+  case when p.id = auth.uid() or ps.company_visibility <> 'only_me' then p."current_role" end as "current_role",
   p.industry,
   case when p.id = auth.uid() or ps.city_visibility <> 'only_me' then p.city end as city,
   p.country, p.skills, p.interests,

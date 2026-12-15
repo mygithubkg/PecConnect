@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AppShell } from "@/components/layout/app-shell";
 import { ApiError } from "@/lib/api/client";
 import { getMyConsents, getMyProfile } from "@/lib/api/auth";
-import { getAccessRoute, isGateRoute } from "@/features/auth/guard";
+import { getAccessRedirect, getAccessRoute, isGateRoute } from "@/features/auth/guard";
 import { LoadingState, RetryState } from "@/components/ui/states";
 
 const termsVersion = process.env.NEXT_PUBLIC_TERMS_VERSION ?? "1.0";
@@ -39,6 +39,7 @@ export function AuthGate({ children }: Readonly<{ children: React.ReactNode }>) 
     : consents.data && profile.data
       ? getAccessRoute(profile.data, consents.data.items, termsVersion, privacyVersion)
       : null;
+  const accessRedirect = getAccessRedirect(pathname, nextRoute);
   const statusError = profile.error ?? consents.error;
   const accountStatus = isAccountStatusError(statusError);
   const isUnauthenticated = statusError instanceof ApiError && statusError.status === 401;
@@ -58,9 +59,8 @@ export function AuthGate({ children }: Readonly<{ children: React.ReactNode }>) 
       router.replace("/onboarding/consent");
       return;
     }
-    if (!nextRoute) return;
-    if (pathname !== nextRoute) router.replace(nextRoute);
-  }, [accountStatus, isUnauthenticated, nextRoute, pathname, profile.error, router, statusError]);
+    if (accessRedirect) router.replace(accessRedirect);
+  }, [accessRedirect, accountStatus, isUnauthenticated, nextRoute, pathname, profile.error, router, statusError]);
 
   if (accountStatus && (pathname === "/account-status" || pathname === "/appeals")) return children;
   if (hasError) {
@@ -74,7 +74,7 @@ export function AuthGate({ children }: Readonly<{ children: React.ReactNode }>) 
   }
   if (!nextRoute) return <LoadingState label="Preparing your secure workspace" />;
   if (pathname === "/appeals" && profile.data && nextRoute === "/home") return <AppShell profile={profile.data}>{children}</AppShell>;
-  if (pathname !== nextRoute) return <LoadingState label="Taking you to the next step" />;
+  if (accessRedirect) return <LoadingState label="Taking you to the next step" />;
   if (isGateRoute(pathname)) return children;
 
   if (profile.data) return <AppShell profile={profile.data}>{children}</AppShell>;

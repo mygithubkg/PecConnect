@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { profileSchema } from "@/lib/api/models";
-import { getAccessRoute } from "./guard";
+import { getAccessRedirect, getAccessRoute } from "./guard";
 import type { ConsentRecord } from "./types";
 
 const consents: ConsentRecord[] = [
@@ -54,5 +54,21 @@ describe("getAccessRoute", () => {
     expect(getAccessRoute(makeProfile({ is_verified: true, onboarding_completed: false }), consents, "1.0", "1.0"))
       .toBe("/onboarding");
     expect(getAccessRoute(makeProfile(), consents, "1.0", "1.0")).toBe("/home");
+  });
+});
+
+describe("getAccessRedirect", () => {
+  it("allows workspace routes after the access gates are complete", () => {
+    expect(getAccessRedirect("/settings", "/home")).toBeNull();
+    expect(getAccessRedirect("/directory", "/home")).toBeNull();
+  });
+
+  it("redirects completed users away from gate pages", () => {
+    expect(getAccessRedirect("/onboarding", "/home")).toBe("/home");
+  });
+
+  it("sends users to required gates and keeps them there", () => {
+    expect(getAccessRedirect("/home", "/verify")).toBe("/verify");
+    expect(getAccessRedirect("/verify", "/verify")).toBeNull();
   });
 });

@@ -32,7 +32,7 @@ create table public.profiles (
   current_year integer,
   roll_number text,
   current_company text,
-  current_role text,
+  "current_role" text,
   industry text,
   phone text,
   city text,
@@ -48,12 +48,7 @@ create table public.profiles (
   onboarding_completed boolean not null default false,
   last_seen_at timestamptz,
   reputation_points integer not null default 0 check (reputation_points >= 0),
-  search_vector tsvector generated always as (
-    to_tsvector('simple', coalesce(full_name, '') || ' ' || coalesce(headline, '') || ' ' ||
-      coalesce(bio, '') || ' ' || coalesce(current_company, '') || ' ' ||
-      coalesce(current_role, '') || ' ' || coalesce(branch, '') || ' ' ||
-      array_to_string(skills, ' '))
-  ) stored,
+  search_vector tsvector not null default ''::tsvector,
   embedding extensions.vector(1536),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -63,6 +58,25 @@ create table public.profiles (
   check (member_type is distinct from 'alumni' or graduation_year is not null),
   check (member_type is distinct from 'student' or current_year is not null or onboarding_completed = false)
 );
+
+create or replace function public.update_profile_search_vector()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.search_vector := to_tsvector(
+    'simple'::regconfig,
+    coalesce(new.full_name, '') || ' ' || coalesce(new.headline, '') || ' ' ||
+    coalesce(new.bio, '') || ' ' || coalesce(new.current_company, '') || ' ' ||
+    coalesce(new."current_role", '') || ' ' || coalesce(new.branch, '') || ' ' ||
+    array_to_string(new.skills, ' ')
+  );
+  return new;
+end;
+$$;
+
+create trigger profiles_update_search_vector
+  before insert or update of full_name, headline, bio, current_company, "current_role", branch, skills
+  on public.profiles
+  for each row execute function public.update_profile_search_vector();
 
 create or replace function public.handle_new_auth_user()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -289,12 +303,23 @@ create table public.posts (
   status text not null default 'open' check (status in ('open', 'answered', 'closed', 'hidden')),
   accepted_answer_id uuid,
   view_count integer not null default 0 check (view_count >= 0),
-  search_vector tsvector generated always as (
-    to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(body, '') || ' ' || array_to_string(tags, ' '))
-  ) stored,
+  search_vector tsvector not null default ''::tsvector,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+create or replace function public.update_post_search_vector()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.search_vector := to_tsvector(
+    'simple'::regconfig,
+    coalesce(new.title, '') || ' ' || coalesce(new.body, '') || ' ' || array_to_string(new.tags, ' ')
+  );
+  return new;
+end;
+$$;
+create trigger posts_update_search_vector
+  before insert or update of title, body, tags on public.posts
+  for each row execute function public.update_post_search_vector();
 create index posts_search_idx on public.posts using gin(search_vector);
 create index posts_community_created_idx on public.posts(community_id, created_at desc);
 create or replace function public.reject_duplicate_post()
@@ -908,12 +933,12 @@ create policy "profiles_update_self" on public.profiles for update to authentica
 revoke insert on public.profiles from authenticated;
 revoke select on public.profiles from authenticated;
 grant select (id, full_name, avatar_url, headline, bio, member_type, alumni_category, branch, degree, admission_year,
-  graduation_year, current_year, current_company, current_role, industry, city, country, skills, interests,
+  graduation_year, current_year, current_company, "current_role", industry, city, country, skills, interests,
   linkedin_url, is_verified, verification_method, verified_at, role, status, onboarding_completed, last_seen_at,
   reputation_points, search_vector, created_at, updated_at) on public.profiles to authenticated;
 revoke update on public.profiles from authenticated;
 grant update (full_name, avatar_url, headline, bio, member_type, branch, degree, admission_year, graduation_year,
-  current_year, current_company, current_role, industry, city, country, skills, interests, linkedin_url,
+  current_year, current_company, "current_role", industry, city, country, skills, interests, linkedin_url,
   onboarding_completed, last_seen_at) on public.profiles to authenticated;
 
 create policy "privacy_self" on public.privacy_settings for all to authenticated
@@ -1066,7 +1091,7 @@ create view public.member_directory with (security_barrier = true) as
 select p.id, p.full_name, p.avatar_url, p.headline, p.bio, p.member_type, p.alumni_category, p.branch, p.degree,
   p.admission_year, p.graduation_year, p.current_year,
   case when p.id = auth.uid() or ps.company_visibility <> 'only_me' then p.current_company end as current_company,
-  case when p.id = auth.uid() or ps.company_visibility <> 'only_me' then p.current_role end as current_role,
+  case when p.id = auth.uid() or ps.company_visibility <> 'only_me' then p."current_role" end as "current_role",
   p.industry,
   case when p.id = auth.uid() or ps.city_visibility <> 'only_me' then p.city end as city,
   p.country, p.skills, p.interests,

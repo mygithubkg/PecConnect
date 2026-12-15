@@ -150,4 +150,49 @@ const referralResult = await admin.from("referral_posts").upsert({
 }, { onConflict: "id" });
 if (referralResult.error) throw new Error("Unable to seed sample referral");
 
+const experienceResult = await admin.from("experiences").upsert({
+  id: "40000000-0000-4000-8000-000000000001",
+  author_id: alumni.id,
+  category: "interview",
+  company: "Example Engineering",
+  role_title: "Software Engineer",
+  title: "Preparing for a product engineering interview",
+  body: "I focused on explaining trade-offs, testing edge cases, and connecting each design decision to the product need. Ask clarifying questions before you start coding.",
+  tags: ["software", "interview", "preparation"],
+}, { onConflict: "id" });
+if (experienceResult.error) throw new Error("Unable to seed sample placement experience");
+
+const startupResult = await admin.from("startups").upsert({
+  id: "50000000-0000-4000-8000-000000000001",
+  founder_id: alumni.id,
+  name: "PEC Labs",
+  tagline: "Practical tools for better engineering learning",
+  description: "A sample PEC-founded venture exploring hands-on learning tools for engineering students.",
+  industry: "Education technology",
+  stage: "idea",
+  location: "Chandigarh",
+  website: "https://example.com",
+  looking_for: ["Product feedback", "Pilot students"],
+  is_listed: true,
+}, { onConflict: "id" });
+if (startupResult.error) throw new Error("Unable to seed sample startup");
+
+const eventStart = new Date();
+eventStart.setUTCDate(eventStart.getUTCDate() + 7);
+eventStart.setUTCHours(12, 0, 0, 0);
+const eventEnd = new Date(eventStart.getTime() + 90 * 60 * 1000);
+const eventResult = await admin.from("events").upsert({
+  id: "60000000-0000-4000-8000-000000000001",
+  created_by: alumni.id,
+  title: "PEC alumni career Q&A",
+  description: "An informal conversation about early-career choices, interviewing, and staying connected to PEC.",
+  starts_at: eventStart.toISOString(),
+  ends_at: eventEnd.toISOString(),
+  timezone: "Asia/Kolkata",
+  location: "Online",
+  capacity: 40,
+  status: "published",
+}, { onConflict: "id" });
+if (eventResult.error) throw new Error("Unable to seed sample event");
+
 console.log("Local PEC Connect sample data is ready");

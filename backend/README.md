@@ -62,7 +62,7 @@ Provider dashboard labels and callback URLs may vary with Supabase and identity-
 - Only `pec.edu.in` is an automatic/OTP verification domain by default; institutions can be added through `PEC_EMAIL_DOMAINS`.
 - A user is considered a recent alumnus if they graduated in the current year or either of the prior two years; older alumni are established. Entrepreneur status requires a privileged administrative update.
 - Google auto-verification is based on Supabase's server-verified provider identity and confirmed email, not the browser's OAuth claims.
-- The seed script is restricted to local Supabase hosts, creates throwaway sample accounts with random passwords, and seeds sample communities, posts, a mentor, availability, and a referral.
+- The seed script is restricted to local Supabase hosts, creates throwaway sample accounts with random passwords, and seeds sample communities, posts, a mentor, availability, a referral, an interview experience, a startup, and an upcoming event.
 - Private manual-review proof uploads are limited to PDF/JPEG/PNG and 10 MiB. Admin reviewers can request a short-lived signed URL for a submitted proof.
 - Account removal should be run through Supabase Auth deletion so dependent user data is removed via foreign-key cascades and audit history remains with a null actor.
 - LinkedIn OIDC works only after the provider is enabled in the target Supabase project and its redirect configuration is correct.
@@ -72,3 +72,9 @@ Provider dashboard labels and callback URLs may vary with Supabase and identity-
 Implemented: schema/migration and local seed data; health and OpenAPI routes; bearer auth, role checks, verification/consent/account-status gates; Google-domain and PEC-email OTP verification; manual verification requests and admin decisions; profile, privacy, consent, onboarding, export, deletion, and introductions; member directory; communities and membership; posts, comments, helpful marks, and accepted answers; booking creation/transitions/reviews and scheduled expiry; mentor profile, availability, recurring rules, statistics, and reviews; referrals and applications; reports, moderation, appeals, notifications, admin users/statistics/audit routes; distributed rate limits and Resend email adapter.
 
 Verification completed locally: unit tests, TypeScript, lint, and production build. The Supabase migration has not been applied to a live/local database, and end-to-end tests against real Supabase RLS/storage are not included. Review those environment-dependent items before production deployment.
+
+## Phase 2 implementation status
+
+Implemented: placement/interview experience library with helpful marks; startup directory and founder listing management; events with timezone-aware dates and capacity-safe RSVPs; private PDF/DOCX resume-review uploads, assignment, feedback, and short-lived participant-only download links; ledger-based reputation, badges, all-time/monthly leaderboard; and privacy-aware shared PEC context and recognition on member profiles. The Phase 2 OpenAPI request contracts are included in `/docs` and frontend types are generated from that document.
+
+The Phase 2 migration has not been applied to a local or production Supabase database. SQL behavior, RLS, storage policies, scheduled/trigger behavior, and authenticated flows therefore remain unverified against PostgreSQL/Supabase. No Phase 2 admin moderation screens or profile-photo upload endpoint are included.

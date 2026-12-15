@@ -3,11 +3,16 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Award,
   Bell,
+  BookOpenCheck,
   BookOpenText,
   BriefcaseBusiness,
+  CalendarDays,
   Compass,
+  FileCheck2,
   Home,
+  Lightbulb,
   Menu,
   Moon,
   Search,
@@ -34,6 +39,11 @@ const navigation = [
   { href: "/communities", label: "Communities", icon: UsersRound },
   { href: "/mentors", label: "Mentoring", icon: UsersRound },
   { href: "/referrals", label: "Referrals", icon: BriefcaseBusiness },
+  { href: "/experiences", label: "Experiences", icon: BookOpenCheck },
+  { href: "/resume-reviews", label: "Resume reviews", icon: FileCheck2 },
+  { href: "/startups", label: "Startups", icon: Lightbulb },
+  { href: "/events", label: "Events", icon: CalendarDays },
+  { href: "/leaderboard", label: "Leaderboard", icon: Award },
 ];
 
 const mobileNavigation = [

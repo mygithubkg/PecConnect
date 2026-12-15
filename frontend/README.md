@@ -24,7 +24,7 @@ Never put a Supabase service-role key in the frontend environment. Supabase is u
 
 ## Seeded development data
 
-From `../backend`, start local Supabase and run `npx supabase db reset`. Alternatively, with local Supabase already configured, run `npm run db:seed` from the backend directory. The seed creates `student@pec-connect.test` and `alumni@pec-connect.test`, example communities, posts, a mentor with an availability slot, and a referral. Newly created sample-user passwords are random and printed once by the seed command; existing sample accounts are not given a new password.
+From `../backend`, start local Supabase and run `npx supabase db reset`. Alternatively, with local Supabase already configured, run `npm run db:seed` from the backend directory. The seed creates `student@pec-connect.test` and `alumni@pec-connect.test`, example communities, posts, a mentor with an availability slot, a referral, an interview experience, a startup listing, and an upcoming event. Newly created sample-user passwords are random and printed once by the seed command; existing sample accounts are not given a new password.
 
 The login page intentionally supports Google and LinkedIn OIDC only. The sample accounts are backend fixtures, not credentials that can be entered into the frontend. To exercise authenticated frontend flows, sign in with a locally configured OAuth identity that has a corresponding verified backend profile, current consents, and the desired onboarding state. The seeded mentor and content are available to authenticated test users after database seeding.
 
@@ -57,4 +57,4 @@ Playwright smoke tests include the unauthenticated login gate. Onboarding and bo
 
 ## Current status
 
-Phase 1 routes and backend-supported actions are implemented with known limitations documented in `BACKEND_GAPS.md`. Browser behavior has not been validated against a live Supabase project or real backend data. Accessibility and responsive styles are implemented, but no formal WCAG audit or Lighthouse score has been completed. Phase 2 is intentionally out of scope.
+Phase 1 and Phase 2 routes and backend-supported actions are implemented with known limitations documented in `BACKEND_GAPS.md`. Phase 2 includes placement/interview experiences, resume reviews, startup listings, events and RSVPs, reputation, badges, and shared PEC context on member profiles. Browser behavior has not been validated against a live Supabase project or real backend data. Accessibility and responsive styles are implemented, but no formal WCAG audit or Lighthouse score has been completed.

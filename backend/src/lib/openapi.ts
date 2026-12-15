@@ -12,6 +12,23 @@ import { acceptAnswerSchema, commentCreateSchema, postCreateSchema, postListQuer
 import { profileUpdateSchema, consentSchema, privacySchema } from "@/schemas/profile";
 import { applicationDecisionSchema, referralApplicationSchema, referralCreateSchema, referralListQuerySchema, referralUpdateSchema } from "@/schemas/referral";
 import { otpSendSchema, otpVerifySchema, verificationDecisionSchema, verificationListQuerySchema, verificationRequestSchema } from "@/schemas/verification";
+import {
+  eventCreateSchema,
+  eventListQuerySchema,
+  eventRsvpSchema,
+  eventUpdateSchema,
+  experienceCreateSchema,
+  experienceListQuerySchema,
+  experienceUpdateSchema,
+  leaderboardQuerySchema,
+  resumeReviewCompleteSchema,
+  resumeReviewCreateSchema,
+  resumeReviewListQuerySchema,
+  resumeUploadSchema,
+  startupCreateSchema,
+  startupListQuerySchema,
+  startupUpdateSchema,
+} from "@/schemas/phase-two";
 
 extendZodWithOpenApi(z);
 
@@ -35,14 +52,14 @@ function registerRoute(
   method: "get" | "post" | "put" | "patch" | "delete",
   path: string,
   summary: string,
-  options: { body?: z.ZodType; query?: z.ZodObject<z.ZodRawShape>; public?: boolean; success?: number } = {},
+  options: { body?: z.ZodType; bodyContentType?: string; query?: z.ZodObject<z.ZodRawShape>; public?: boolean; success?: number } = {},
 ) {
   const params = pathParamSchema(path);
   const request = params || options.body || options.query
     ? {
         ...(params ? { params } : {}),
         ...(options.query ? { query: options.query } : {}),
-        ...(options.body ? { body: { content: { "application/json": { schema: options.body } } } } : {}),
+        ...(options.body ? { body: { content: { [options.bodyContentType ?? "application/json"]: { schema: options.body } } } } : {}),
       }
     : undefined;
   registry.registerPath({
@@ -84,6 +101,9 @@ registerRoute("post", "/api/v1/admin/verification-requests/proof-url", "Create a
 
 registerRoute("get", "/api/v1/members", "Search verified member directory", { query: memberListQuerySchema });
 registerRoute("get", "/api/v1/members/{id}", "Get privacy-filtered member profile");
+registerRoute("get", "/api/v1/members/{id}/shared-context", "Get shared communities and PEC context with a member");
+registerRoute("get", "/api/v1/members/{id}/recognition", "Get a member's reputation and badges");
+registerRoute("get", "/api/v1/leaderboard", "List community reputation rankings", { query: leaderboardQuerySchema });
 registerRoute("get", "/api/v1/communities", "List communities");
 registerRoute("post", "/api/v1/communities", "Create a community", { body: communityCreateSchema, success: 201 });
 registerRoute("post", "/api/v1/communities/{id}/membership", "Join a community", { success: 201 });
@@ -130,6 +150,39 @@ registerRoute("patch", "/api/v1/referrals/{id}/applications/{applicationId}", "U
 registerRoute("patch", "/api/v1/referrals/{id}", "Update own referral", { body: referralUpdateSchema });
 registerRoute("delete", "/api/v1/referrals/{id}", "Delete own referral");
 registerRoute("post", "/api/v1/referral-applications/{id}/withdraw", "Withdraw a referral application");
+
+registerRoute("get", "/api/v1/experiences", "List placement and interview experiences", { query: experienceListQuerySchema });
+registerRoute("post", "/api/v1/experiences", "Share a placement or interview experience", { body: experienceCreateSchema, success: 201 });
+registerRoute("get", "/api/v1/experiences/{id}", "Get a placement or interview experience");
+registerRoute("patch", "/api/v1/experiences/{id}", "Edit own experience", { body: experienceUpdateSchema });
+registerRoute("delete", "/api/v1/experiences/{id}", "Delete own experience");
+registerRoute("post", "/api/v1/experiences/{id}/helpful", "Mark an experience helpful", { success: 201 });
+registerRoute("delete", "/api/v1/experiences/{id}/helpful", "Remove an experience helpful mark");
+
+registerRoute("get", "/api/v1/startups", "List verified PEC startups", { query: startupListQuerySchema });
+registerRoute("post", "/api/v1/startups", "List a PEC startup", { body: startupCreateSchema, success: 201 });
+registerRoute("get", "/api/v1/startups/{id}", "Get a listed startup");
+registerRoute("patch", "/api/v1/startups/{id}", "Update own startup listing", { body: startupUpdateSchema });
+registerRoute("delete", "/api/v1/startups/{id}", "Remove own startup listing");
+
+registerRoute("get", "/api/v1/events", "List upcoming PEC events", { query: eventListQuerySchema });
+registerRoute("post", "/api/v1/events", "Create a PEC event", { body: eventCreateSchema, success: 201 });
+registerRoute("get", "/api/v1/events/{id}", "Get a PEC event");
+registerRoute("patch", "/api/v1/events/{id}", "Update or cancel own event", { body: eventUpdateSchema });
+registerRoute("delete", "/api/v1/events/{id}", "Delete own event");
+registerRoute("post", "/api/v1/events/{id}/rsvp", "RSVP to an event", { body: eventRsvpSchema });
+
+registerRoute("get", "/api/v1/resume-reviews", "List own or available resume-review requests", { query: resumeReviewListQuerySchema });
+registerRoute("post", "/api/v1/resume-reviews/upload", "Upload a private resume for review", {
+  body: resumeUploadSchema,
+  bodyContentType: "multipart/form-data",
+  success: 201,
+});
+registerRoute("post", "/api/v1/resume-reviews", "Request a resume review", { body: resumeReviewCreateSchema, success: 201 });
+registerRoute("get", "/api/v1/resume-reviews/{id}/resume-url", "Get a short-lived participant resume link");
+registerRoute("post", "/api/v1/resume-reviews/{id}/claim", "Claim an available resume-review request");
+registerRoute("post", "/api/v1/resume-reviews/{id}/complete", "Complete a claimed resume review", { body: resumeReviewCompleteSchema });
+registerRoute("post", "/api/v1/resume-reviews/{id}/cancel", "Cancel an unclaimed resume-review request");
 
 registerRoute("post", "/api/v1/reports", "Report a user or content", { body: reportCreateSchema, success: 201 });
 registerRoute("get", "/api/v1/moderation/reports", "List moderation reports", { query: reportListQuerySchema });

@@ -4,7 +4,7 @@ This list records requested frontend behavior that cannot be completed without b
 
 ## Missing API capabilities
 
-- **Uploads:** no authenticated upload endpoints exist for profile photos, manual verification proofs, or resumes. Profile photos and resumes cannot be attached; verification requests can be submitted without proof.
+- **Profile photos:** there is no authenticated profile-photo upload endpoint. Resume review uploads are implemented separately; manual verification proofs are supported by the backend.
 - **Consent versions:** there is no endpoint advertising the current Terms and Privacy versions. The frontend versions are configured with `NEXT_PUBLIC_TERMS_VERSION` and `NEXT_PUBLIC_PRIVACY_VERSION`.
 - **Mentor discovery/profile:** there is no mentor directory or public mentor-profile endpoint for mentor-specific topics and details. Discovery uses member directory results filtered by `open_to_mentoring`; profile data is limited to the member endpoint and available mentor stats, reviews, and slots.
 - **Booking lists and inbox:** `POST /api/v1/bookings` and status transitions exist, but there is no `GET` endpoint for a user's bookings or mentor's incoming requests. The frontend can request a session but cannot display or manage session lists.
@@ -13,6 +13,7 @@ This list records requested frontend behavior that cannot be completed without b
 - **Notifications:** there is no dedicated unread-count endpoint, so the unread badge depends on the notifications list response.
 - **Say hi / chat:** there is no direct chat-request or say-hi endpoint.
 - **Community member details:** community member listing returns user IDs and roles, not privacy-filtered member profiles.
+- **Phase 2 management:** placement/interview experiences, startup listings, event listings and RSVPs, resume-review requests, reputation, badges, and shared profile context have API support. There are no admin/moderator management screens for these new content types, and no profile-photo uploads.
 
 ## Contract and access issues
 
@@ -22,4 +23,4 @@ This list records requested frontend behavior that cannot be completed without b
 
 ## Current UI behavior
 
-Unavailable actions are shown as clear limitations or omitted rather than represented as successful. The home feed and feature pages use only existing APIs; no fake session data, upload URLs, unread totals, or private profile fields are synthesized.
+Unavailable actions are shown as clear limitations or omitted rather than represented as successful. Phase 2 feature pages use the backend APIs; no fake session data or upload URLs are synthesized. Startup and resume-review participant identifiers are redacted when the viewer is not entitled to see them, and experience author details respect profile discoverability and anonymity.

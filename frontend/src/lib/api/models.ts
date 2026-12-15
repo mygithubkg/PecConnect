@@ -70,6 +70,7 @@ export const memberSchema = z.object({
   open_to_mentoring: z.boolean(),
   open_to_referrals: z.boolean(),
   open_to_chat: z.boolean(),
+  reputation_points: z.number().int().optional(),
 }).passthrough();
 
 export type Member = z.infer<typeof memberSchema>;
@@ -188,4 +189,101 @@ export const mentorStatsSchema = z.object({
   sessions_completed: z.number().int(),
   response_rate: z.number(),
   helpful_answers: z.number().int(),
+}).passthrough();
+
+export const experienceSchema = z.object({
+  id: z.string().uuid(),
+  author_id: z.string().uuid().nullable(),
+  author_name: nullableText.optional(),
+  author_avatar: nullableText.optional(),
+  category: z.enum(["placement", "interview"]),
+  company: z.string(),
+  role_title: z.string(),
+  title: z.string(),
+  body: z.string(),
+  tags: z.array(z.string()),
+  is_anonymous: z.boolean(),
+  helpful_count: z.number().int(),
+  my_helpful: z.boolean().optional(),
+  created_at: dateTime,
+  updated_at: dateTime,
+}).passthrough();
+
+export const startupSchema = z.object({
+  id: z.string().uuid(),
+  founder_id: z.string().uuid().nullable(),
+  founder_name: nullableText,
+  founder_avatar: nullableText,
+  name: z.string(),
+  tagline: z.string(),
+  description: z.string(),
+  industry: z.string(),
+  stage: z.enum(["idea", "pre_seed", "seed", "series_a", "growth", "bootstrapped"]),
+  location: nullableText,
+  website: nullableText,
+  looking_for: z.array(z.string()),
+  is_listed: z.boolean(),
+  created_at: dateTime,
+  updated_at: dateTime,
+}).passthrough();
+
+export const eventSchema = z.object({
+  id: z.string().uuid(),
+  created_by: z.string().uuid().nullable(),
+  title: z.string(),
+  description: z.string(),
+  starts_at: dateTime,
+  ends_at: dateTime,
+  timezone: z.string(),
+  location: nullableText,
+  meeting_url: nullableText,
+  capacity: z.number().int().nullable(),
+  status: z.enum(["published", "cancelled"]),
+  my_rsvp: z.enum(["going", "interested", "cancelled"]).nullable().optional(),
+  going_count: z.number().int().optional(),
+  created_at: dateTime,
+  updated_at: dateTime,
+}).passthrough();
+
+export const resumeReviewSchema = z.object({
+  id: z.string().uuid(),
+  requester_id: z.string().uuid().nullable(),
+  reviewer_id: z.string().uuid().nullable(),
+  requester_name: z.string().optional(),
+  reviewer_name: nullableText.optional(),
+  request_message: z.string(),
+  status: z.enum(["requested", "claimed", "completed", "cancelled"]),
+  feedback: nullableText,
+  created_at: dateTime,
+  updated_at: dateTime,
+  completed_at: nullableText,
+}).passthrough();
+
+export const recognitionSchema = z.object({
+  reputation_points: z.number().int(),
+  badges: z.array(z.object({
+    code: z.string(),
+    title: z.string(),
+    description: z.string(),
+    points_required: z.number().int(),
+    earned_at: dateTime,
+  }).passthrough()),
+}).passthrough();
+
+export const leaderboardItemSchema = z.object({
+  position: z.number().int(),
+  user_id: z.string().uuid(),
+  full_name: nullableText,
+  avatar_url: nullableText,
+  score: z.number().int(),
+}).passthrough();
+
+export const sharedContextSchema = z.object({
+  same_branch: z.boolean(),
+  same_batch: z.boolean(),
+  shared_communities: z.array(z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    slug: z.string(),
+  }).passthrough()),
 }).passthrough();

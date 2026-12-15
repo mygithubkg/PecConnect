@@ -3,12 +3,19 @@ import {
   availabilitySchema,
   commentSchema,
   communitySchema,
+  eventSchema,
+  experienceSchema,
+  leaderboardItemSchema,
   mentorStatsSchema,
   memberSchema,
   notificationSchema,
   pagedListSchema,
   postSchema,
   referralSchema,
+  recognitionSchema,
+  resumeReviewSchema,
+  sharedContextSchema,
+  startupSchema,
 } from "@/lib/api/models";
 import { apiClient, apiFetch, apiRequest } from "@/lib/api/client";
 
@@ -49,6 +56,27 @@ export async function listMembers(query: {
 
 export async function getMember(id: string) {
   return apiFetch(() => apiClient.GET("/api/v1/members/{id}", { params: { path: { id } } }), memberSchema);
+}
+
+export async function getMemberSharedContext(id: string) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/members/{id}/shared-context", { params: { path: { id } } }),
+    sharedContextSchema,
+  );
+}
+
+export async function getMemberRecognition(id: string) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/members/{id}/recognition", { params: { path: { id } } }),
+    recognitionSchema,
+  );
+}
+
+export async function listLeaderboard(query: { period?: "all_time" | "this_month"; limit?: number } = {}) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/leaderboard", { params: { query } }),
+    bareList(leaderboardItemSchema),
+  );
 }
 
 export async function listIntroductions(query: { limit?: number; cursor?: string } = {}) {
@@ -554,6 +582,157 @@ export async function submitReport(input: {
   return apiFetch(
     () => apiClient.POST("/api/v1/reports", { body: input }),
     z.object({ id: z.string().uuid(), status: z.string() }).passthrough(),
+  );
+}
+
+export async function listExperiences(query: {
+  category?: "placement" | "interview";
+  company?: string;
+  q?: string;
+  sort?: "new" | "helpful";
+  limit?: number;
+  cursor?: string;
+} = {}) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/experiences", { params: { query } }),
+    pagedListSchema(experienceSchema),
+  );
+}
+
+export async function createExperience(input: {
+  category: "placement" | "interview";
+  company: string;
+  role_title: string;
+  title: string;
+  body: string;
+  tags: string[];
+  is_anonymous: boolean;
+}) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/experiences", { body: input }),
+    experienceSchema,
+  );
+}
+
+export async function markExperienceHelpful(id: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/experiences/{id}/helpful", { params: { path: { id } } }),
+    z.object({ id: z.string().uuid(), experience_id: z.string().uuid() }).passthrough(),
+  );
+}
+
+export async function removeExperienceHelpful(id: string) {
+  return apiFetch(
+    () => apiClient.DELETE("/api/v1/experiences/{id}/helpful", { params: { path: { id } } }),
+    emptyResponseSchema,
+  );
+}
+
+export async function listStartups(query: {
+  q?: string;
+  industry?: string;
+  stage?: "idea" | "pre_seed" | "seed" | "series_a" | "growth" | "bootstrapped";
+  limit?: number;
+  cursor?: string;
+} = {}) {
+  return apiFetch(() => apiClient.GET("/api/v1/startups", { params: { query } }), pagedListSchema(startupSchema));
+}
+
+export async function createStartup(input: {
+  name: string;
+  tagline: string;
+  description: string;
+  industry: string;
+  stage: "idea" | "pre_seed" | "seed" | "series_a" | "growth" | "bootstrapped";
+  location?: string | null;
+  website?: string | null;
+  looking_for: string[];
+  is_listed: boolean;
+}) {
+  return apiFetch(() => apiClient.POST("/api/v1/startups", { body: input }), startupSchema);
+}
+
+export async function listEvents(query: {
+  q?: string;
+  from?: string;
+  cursor?: string;
+  limit?: number;
+} = {}) {
+  return apiFetch(() => apiClient.GET("/api/v1/events", { params: { query } }), pagedListSchema(eventSchema));
+}
+
+export async function createEvent(input: {
+  title: string;
+  description: string;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  location?: string | null;
+  meeting_url?: string | null;
+  capacity?: number | null;
+}) {
+  return apiFetch(() => apiClient.POST("/api/v1/events", { body: input }), eventSchema);
+}
+
+export async function rsvpToEvent(id: string, status: "going" | "interested" | "cancelled") {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/events/{id}/rsvp", { params: { path: { id } }, body: { status } }),
+    z.object({
+      id: z.string().uuid(),
+      event_id: z.string().uuid(),
+      user_id: z.string().uuid(),
+      status: z.enum(["going", "interested", "cancelled"]),
+    }).passthrough(),
+  );
+}
+
+export async function listResumeReviews(view: "mine" | "open" = "mine") {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/resume-reviews", { params: { query: { view } } }),
+    pagedListSchema(resumeReviewSchema),
+  );
+}
+
+export async function uploadResume(file: File) {
+  const form = new FormData();
+  form.append("resume", file);
+  const response = await apiRequest("/api/v1/resume-reviews/upload", { method: "POST", body: form });
+  return apiFetch(async () => ({ response }), z.object({
+    resume_path: z.string(),
+    file_name: z.string(),
+    size: z.number().int(),
+  }));
+}
+
+export async function createResumeReview(input: { resume_path: string; request_message: string }) {
+  return apiFetch(() => apiClient.POST("/api/v1/resume-reviews", { body: input }), resumeReviewSchema);
+}
+
+export async function getResumeReviewUrl(id: string) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/resume-reviews/{id}/resume-url", { params: { path: { id } } }),
+    z.object({ url: z.string().url(), expires_in: z.number().int() }),
+  );
+}
+
+export async function claimResumeReview(id: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/resume-reviews/{id}/claim", { params: { path: { id } } }),
+    resumeReviewSchema,
+  );
+}
+
+export async function completeResumeReview(id: string, feedback: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/resume-reviews/{id}/complete", { params: { path: { id } }, body: { feedback } }),
+    resumeReviewSchema,
+  );
+}
+
+export async function cancelResumeReview(id: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/resume-reviews/{id}/cancel", { params: { path: { id } } }),
+    resumeReviewSchema,
   );
 }
 

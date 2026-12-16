@@ -4,13 +4,10 @@ import Link from "next/link";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpenText, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { EmptyState, LoadingState, RetryState } from "@/components/ui/states";
 import { listIntroductions } from "@/lib/api/workspace";
 import { memberProfileHref } from "@/lib/username";
-
-function initials(name: string | null) {
-  return name?.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "P";
-}
 
 export default function IntroductionsPage() {
   const introductions = useInfiniteQuery({
@@ -37,7 +34,7 @@ export default function IntroductionsPage() {
           {members.map((member) => (
             <article key={member.id} className="introduction-card card-surface">
               <div className="member-card-top">
-                <span className="avatar-large" aria-hidden="true">{initials(member.full_name)}</span>
+                <MemberAvatar src={member.avatar_url} name={member.full_name} size={40} />
                 <div className="member-card-identity">
                   <Link href={memberProfileHref(member)} className="member-name">{member.full_name || "PEC member"}</Link>
                   <p>{member.headline || `${member.member_type === "student" ? "Student" : "Alumnus"}${member.branch ? ` · ${member.branch}` : ""}`}</p>

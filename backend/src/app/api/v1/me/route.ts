@@ -52,6 +52,10 @@ export const PATCH = withAuth(async (request, { supabase, user, profile }) => {
     .single();
   const updatedProfile = assertSupabase(result);
   invalidateAuthCache(user.id);
+  appCache.invalidatePrefix("home:");
+  appCache.invalidatePrefix("introductions:");
+  appCache.invalidatePrefix("member:");
+  appCache.invalidatePrefix("members:");
   const username = toBaseUsername(updatedProfile?.full_name) || user.id;
   return Response.json({ ...updatedProfile, username });
 });

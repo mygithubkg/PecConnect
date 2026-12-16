@@ -9,6 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Download, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { AvatarPicker } from "@/components/ui/avatar-picker";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState, LoadingState, RetryState } from "@/components/ui/states";
 import { ApiError } from "@/lib/api/client";
@@ -26,6 +27,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 const yearField = z.number().int().min(1950).max(2100).optional();
 const profileFormSchema = z.object({
   full_name: z.string().trim().min(1, "Enter your name.").max(120),
+  avatar_url: z.string().max(500),
   headline: z.string().max(180),
   bio: z.string().max(2000),
   member_type: z.enum(["student", "alumni"]),
@@ -91,17 +93,19 @@ export default function SettingsPage() {
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
-      full_name: "", headline: "", bio: "", member_type: "student", branch: "", degree: "",
+      full_name: "", avatar_url: "", headline: "", bio: "", member_type: "student", branch: "", degree: "",
       admission_year: undefined, graduation_year: undefined, current_year: undefined,
       current_company: "", current_role: "", industry: "", city: "", skills: "", linkedin_url: "",
     },
   });
   const privacyForm = useForm<PrivacyFormValues>({ resolver: zodResolver(privacyFormSchema), defaultValues: privacyDefaults });
   const bio = useWatch({ control: profileForm.control, name: "bio" });
+  const avatarUrl = useWatch({ control: profileForm.control, name: "avatar_url" });
   const memberType = useWatch({ control: profileForm.control, name: "member_type" });
   const saveProfile = useMutation({
     mutationFn: (values: ProfileFormValues) => updateMyProfile({
       full_name: values.full_name.trim(),
+      avatar_url: values.avatar_url.trim() || null,
       headline: values.headline.trim() || null,
       bio: values.bio.trim() || null,
       member_type: values.member_type,
@@ -167,6 +171,7 @@ export default function SettingsPage() {
     if (!profile.data) return;
     profileForm.reset({
       full_name: profile.data.full_name ?? "",
+      avatar_url: profile.data.avatar_url ?? "",
       headline: profile.data.headline ?? "",
       bio: profile.data.bio ?? "",
       member_type: profile.data.member_type ?? "student",
@@ -217,6 +222,11 @@ export default function SettingsPage() {
 
       <Card><CardHeader><h2>Profile</h2><p>Your name and PEC details help members recognize you. Job details are entered by you.</p></CardHeader><CardContent className="settings-card-content">
         <form className="form-stack" onSubmit={profileForm.handleSubmit((values) => saveProfile.mutate(values))}>
+          <AvatarPicker
+            value={avatarUrl}
+            onChange={(url) => profileForm.setValue("avatar_url", url, { shouldDirty: true })}
+            helperText="Choose one of the preset avatars for your profile."
+          />
           <div className="form-two-col">
             <label className="form-field"><span>Full name</span><input className="field-control" {...profileForm.register("full_name")} /><FieldError>{profileErrors.full_name?.message}</FieldError></label>
             <label className="form-field"><span>Headline</span><input className="field-control" maxLength={180} {...profileForm.register("headline")} /></label>

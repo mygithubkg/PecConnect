@@ -2,35 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { appCache } from "@/lib/cache";
 import { ApiError } from "@/lib/errors";
 
-const RESERVED_USERNAMES = new Set([
-  "account-status",
-  "admin",
-  "api",
-  "appeals",
-  "auth",
-  "communities",
-  "directory",
-  "docs",
-  "events",
-  "experiences",
-  "health",
-  "home",
-  "introductions",
-  "leaderboard",
-  "login",
-  "members",
-  "mentors",
-  "notifications",
-  "onboarding",
-  "privacy",
-  "referrals",
-  "resume-reviews",
-  "settings",
-  "startups",
-  "terms",
-  "verify",
-]);
-
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isUuid(value: string): boolean {
@@ -42,16 +13,13 @@ export function isUuid(value: string): boolean {
  * without random numbers.
  */
 export function toBaseUsername(fullName: string | null | undefined): string {
-  const normalized = (fullName ?? "")
+  return (fullName ?? "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-
-  if (!normalized) return "";
-  return RESERVED_USERNAMES.has(normalized) ? `${normalized}-pec` : normalized;
 }
 
 type DirectoryIdentityRow = {

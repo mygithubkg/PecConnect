@@ -1,4 +1,5 @@
 import { invalidateAuthCache, withAuth } from "@/lib/auth";
+import { appCache } from "@/lib/cache";
 import { assertSupabase } from "@/lib/errors";
 import { parseJson } from "@/lib/schemas";
 import { introductionSchema } from "@/schemas/me";
@@ -12,5 +13,9 @@ export const PUT = withAuth(async (request, { supabase, user }) => {
     .single();
   const data = assertSupabase(result);
   invalidateAuthCache(user.id);
+  appCache.invalidatePrefix("home:");
+  appCache.invalidatePrefix("introductions:");
+  appCache.invalidatePrefix("member:");
+  appCache.invalidatePrefix("members:");
   return Response.json(data);
 });

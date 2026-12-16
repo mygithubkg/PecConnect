@@ -217,6 +217,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         full_name?: string;
+                        avatar_url?: string | null;
                         headline?: string | null;
                         bio?: string | null;
                         /** @enum {string} */

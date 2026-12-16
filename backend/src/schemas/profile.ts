@@ -5,6 +5,10 @@ extendZodWithOpenApi(z);
 
 export const profileUpdateSchema = z.object({
   full_name: z.string().trim().min(1).max(120).optional(),
+  avatar_url: z.string().trim().max(500).refine(
+    (value) => value.startsWith("/avatars/") || /^https?:\/\/.+/.test(value),
+    "Enter a valid avatar path or URL",
+  ).nullable().optional(),
   headline: z.string().trim().max(180).nullable().optional(),
   bio: z.string().trim().max(2000).nullable().optional(),
   member_type: z.enum(["student", "alumni"]).optional(),

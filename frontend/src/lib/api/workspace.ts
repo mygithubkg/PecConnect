@@ -30,9 +30,15 @@ const introductionItemSchema = z.object({
   bio: z.string().nullable(),
   member_type: z.enum(["student", "alumni"]).nullable(),
   branch: z.string().nullable(),
+  degree: z.string().nullable().optional(),
   graduation_year: z.number().int().nullable(),
+  current_year: z.number().int().nullable().optional(),
   current_company: z.string().nullable(),
+  current_role: z.string().nullable().optional(),
+  industry: z.string().nullable().optional(),
   city: z.string().nullable(),
+  open_to_mentoring: z.boolean().optional(),
+  open_to_referrals: z.boolean().optional(),
   created_at: z.string().datetime({ offset: true }),
 }).passthrough();
 const introductionsListSchema = pagedListSchema(introductionItemSchema);

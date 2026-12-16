@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LoadingState, RetryState } from "@/components/ui/states";
 import { PecBrandLockup } from "@/components/brand/pec-brand";
+import { AvatarPicker } from "@/components/ui/avatar-picker";
 import {
   clearIntroduction,
   completeOnboarding,
@@ -30,6 +31,7 @@ const visibility = z.enum(["only_me", "verified_members", "public_to_verified"])
 
 const onboardingSchema = z.object({
   full_name: z.string().trim().min(1, "Enter your name.").max(120),
+  avatar_url: z.string().min(1, "Choose an avatar to continue."),
   headline: z.string().max(180),
   member_type: z.enum(["student", "alumni"]),
   branch: z.string().trim().min(1, "Enter your branch.").max(100),
@@ -99,7 +101,7 @@ function saveStoredStep(step: WizardStep | null) {
 }
 
 const stepFields: (keyof OnboardingValues)[][] = [
-  ["full_name", "headline"],
+  ["full_name", "avatar_url", "headline"],
   ["member_type", "branch", "degree", "admission_year", "graduation_year", "current_year"],
   ["current_company", "current_role", "industry", "city", "skills", "linkedin_url"],
   ["introduction", "share_introduction", "email_visibility", "phone_visibility", "linkedin_url_visibility",
@@ -110,6 +112,7 @@ const stepFields: (keyof OnboardingValues)[][] = [
 
 const defaultValues: OnboardingValues = {
   full_name: "",
+  avatar_url: "",
   headline: "",
   member_type: "student",
   branch: "",
@@ -199,6 +202,7 @@ export default function OnboardingPage() {
     form.reset({
       ...defaultValues,
       full_name: profile.data.full_name ?? "",
+      avatar_url: profile.data.avatar_url ?? "",
       headline: profile.data.headline ?? "",
       member_type: profile.data.member_type ?? "student",
       branch: profile.data.branch ?? "",
@@ -257,6 +261,7 @@ export default function OnboardingPage() {
     if (stepToSave === 0) {
       const updated = await updateProfile.mutateAsync({
         full_name: data.full_name.trim(),
+        avatar_url: data.avatar_url || null,
         headline: data.headline.trim() || null,
       });
       queryClient.setQueryData(["me", "profile"], updated);
@@ -360,14 +365,15 @@ export default function OnboardingPage() {
                 <Field label="Full name" error={form.formState.errors.full_name?.message}>
                   <input className="field-control" autoComplete="name" {...form.register("full_name")} />
                 </Field>
+                <AvatarPicker
+                  value={values.avatar_url}
+                  onChange={(url) => form.setValue("avatar_url", url, { shouldDirty: true, shouldValidate: true })}
+                  error={form.formState.errors.avatar_url?.message}
+                />
                 <Field label="Headline" error={form.formState.errors.headline?.message}>
                   <input className="field-control" placeholder="A short line about what you do" maxLength={180} {...form.register("headline")} />
                   <small className="form-help character-count">{values.headline?.length ?? 0}/180</small>
                 </Field>
-                <div className="photo-note">
-                  <span className="avatar-large" aria-hidden="true">{profile.data?.full_name?.[0]?.toUpperCase() ?? "P"}</span>
-                  <p>Your sign-in photo will appear here when available. Profile photo upload isn’t supported by the backend yet.</p>
-                </div>
               </div>
             )}
 

@@ -9,15 +9,12 @@ import { ArrowLeft, CalendarClock, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { ReportDialog } from "@/components/features/report-dialog";
 import { EmptyState, LoadingState, RetryState } from "@/components/ui/states";
 import { getMember } from "@/lib/api/workspace";
 import { getMentorStats, listMentorReviews, listMentorAvailability, requestBooking } from "@/lib/api/workspace";
 import { ApiError } from "@/lib/api/client";
-
-function initials(name: string | null) {
-  return name?.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "P";
-}
 
 function localTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata";
@@ -76,7 +73,7 @@ export default function MentorDetailPage() {
       <Card className="member-profile-card">
         <CardContent>
           <div className="member-profile-heading">
-            <span className="avatar-profile" aria-hidden="true">{initials(mentor.full_name)}</span>
+            <MemberAvatar src={mentor.avatar_url} name={mentor.full_name} size={80} className="avatar-profile-img" />
             <div><span className="eyebrow">PEC mentor</span><h1>{mentor.full_name || "PEC member"}</h1><p>{mentor.headline || `${mentor.branch || "PEC"} · ${mentor.current_role || "Mentor"}`}</p></div>
           </div>
           {mentor.bio && <section className="member-profile-section"><h2>About</h2><p>{mentor.bio}</p></section>}

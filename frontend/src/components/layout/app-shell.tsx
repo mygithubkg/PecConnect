@@ -4,17 +4,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
-  Award,
   Bell,
-  BookOpenCheck,
-  BookOpenText,
-  BriefcaseBusiness,
   CalendarDays,
   Compass,
-  FileCheck2,
   GraduationCap,
   Home,
-  Lightbulb,
   LogOut,
   Menu,
   Moon,
@@ -27,13 +21,26 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AvatarPicker } from "@/components/ui/avatar-picker";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { PecCrestLogo, PecOfficialLogo } from "@/components/brand/pec-brand";
 import { cn } from "@/lib/utils";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { updateMyProfile } from "@/lib/api/auth";
+import { ApiError } from "@/lib/api/client";
 import type { Profile } from "@/lib/api/models";
 import { toast } from "sonner";
+import { AVATAR_OPTIONS } from "@/lib/avatars";
 import { listNotifications } from "@/lib/api/workspace";
 import { memberProfileHref } from "@/lib/username";
 
@@ -42,14 +49,8 @@ const primaryNavigation = [
   { href: "/directory", label: "Directory", icon: Compass },
   { href: "/communities", label: "Communities", icon: UsersRound },
   { href: "/mentors", label: "Mentoring", icon: GraduationCap },
-  { href: "/referrals", label: "Referrals", icon: BriefcaseBusiness },
-  { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/experiences", label: "Experiences", icon: BookOpenCheck },
   { href: "/events", label: "Events", icon: CalendarDays },
-  { href: "/introductions", label: "Introductions", icon: BookOpenText },
-  { href: "/resume-reviews", label: "Resume reviews", icon: FileCheck2 },
-  { href: "/startups", label: "Startups", icon: Lightbulb },
-  { href: "/leaderboard", label: "Leaderboard", icon: Award },
+  { href: "/notifications", label: "Notifications", icon: Bell },
 ];
 
 const mobileNavigation = [
@@ -73,6 +74,7 @@ const routeTitles: Array<{ prefix: string; title: string }> = [
   { prefix: "/resume-reviews", title: "Resume reviews" },
   { prefix: "/startups", title: "PEC startups" },
   { prefix: "/leaderboard", title: "Leaderboard" },
+  { prefix: "/user", title: "Member profile" },
   { prefix: "/members", title: "Member profile" },
   { prefix: "/admin", title: "Moderation & admin" },
   { prefix: "/settings", title: "Settings & privacy" },
@@ -87,12 +89,7 @@ function getSectionTitle(pathname: string): string {
   const match = routeTitles.find(
     (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`),
   );
-  if (match) return match.title;
-  return pathname.split("/").filter(Boolean).length === 1 ? "Member profile" : "PECConnect";
-}
-
-function initials(name: string | null): string {
-  return name?.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "P";
+  return match?.title ?? "PECConnect";
 }
 
 function memberMetaLabel(profile: Profile): string {
@@ -104,9 +101,24 @@ function memberMetaLabel(profile: Profile): string {
 export function AppShell({ children, profile }: Readonly<{ children: React.ReactNode; profile: Profile }>) {
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { resolvedTheme, setTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedAvatar, setSelectedAvatar] = useState(AVATAR_OPTIONS[0].url);
+  const [promptDismissed, setPromptDismissed] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const saveAvatar = useMutation({
+    mutationFn: (avatarUrl: string) => updateMyProfile({ avatar_url: avatarUrl }),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData(["me", "profile"], updated);
+      await queryClient.invalidateQueries({ queryKey: ["home", "feed"] });
+      toast.success("Avatar saved to your profile.");
+    },
+    onError: (error) => {
+      toast.error(error instanceof ApiError ? error.message : "Could not save your avatar.");
+    },
+  });
 
   const unreadNotifications = useQuery({
     queryKey: ["notifications", "unread-count"],
@@ -241,7 +253,7 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
                 title={`${profile.full_name || "PEC Member"} — View profile`}
                 onClick={() => setMenuOpen(false)}
               >
-                <span className="avatar-large" aria-hidden="true">{initials(profile.full_name)}</span>
+                <MemberAvatar src={profile.avatar_url} name={profile.full_name} size={38} />
                 <span className="sidebar-profile-meta">
                   <strong>{profile.full_name || "PEC member"}</strong>
                   <span>{memberMetaLabel(profile)}</span>
@@ -360,8 +372,8 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
                 <span>Find an alumni mentor</span>
                 <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
-              <Link href="/referrals" className="rail-link">
-                <span>Browse campus referrals</span>
+              <Link href="/communities" className="rail-link">
+                <span>Browse communities</span>
                 <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
             </div>
@@ -397,6 +409,40 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
           </Link>
         ))}
       </nav>
+
+      <Dialog
+        open={Boolean(profile.onboarding_completed && !profile.avatar_url && !promptDismissed)}
+        onOpenChange={(open) => {
+          if (!open) setPromptDismissed(true);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Choose your profile avatar</DialogTitle>
+            <DialogDescription>
+              Pick one of the presets below so PEC members can recognize you across the community.
+            </DialogDescription>
+          </DialogHeader>
+          <AvatarPicker
+            value={selectedAvatar}
+            onChange={setSelectedAvatar}
+            label="Select an avatar"
+            helperText=""
+          />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setPromptDismissed(true)}>
+              Skip for now
+            </Button>
+            <Button
+              type="button"
+              disabled={saveAvatar.isPending || !selectedAvatar}
+              onClick={() => saveAvatar.mutate(selectedAvatar)}
+            >
+              {saveAvatar.isPending ? "Saving…" : "Save avatar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

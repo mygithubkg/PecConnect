@@ -11,7 +11,7 @@ export const GET = withAuth(async (request, { supabase, user }) => {
   const payload = await appCache.getOrSet(`introductions:${user.id}:${limit}:${cursor ?? ""}`, 20_000, async () => {
     await enforceRateLimit("search", `introductions:${user.id}`);
     let query = supabase.from("member_directory")
-      .select("id,full_name,avatar_url,headline,bio,member_type,branch,graduation_year,current_company,city,created_at")
+      .select("id,full_name,avatar_url,headline,bio,member_type,branch,degree,graduation_year,current_year,current_company,current_role,industry,city,open_to_mentoring,open_to_referrals,created_at")
       .not("bio", "is", null)
       .order("created_at", { ascending: false })
       .limit(limit + 1);

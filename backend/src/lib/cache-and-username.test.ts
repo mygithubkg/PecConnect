@@ -45,11 +45,6 @@ describe("toBaseUsername", () => {
     expect(toBaseUsername("Élodie N'Diaye")).toBe("elodie-n-diaye");
   });
 
-  it("guards reserved workspace route names", () => {
-    expect(toBaseUsername("Home")).toBe("home-pec");
-    expect(toBaseUsername("Admin")).toBe("admin-pec");
-  });
-
   it("recognizes UUIDs accurately", () => {
     expect(isUuid("00000000-0000-4000-8000-000000000001")).toBe(true);
     expect(isUuid("aarav-sharma")).toBe(false);

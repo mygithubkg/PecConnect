@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Award, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { MemberAvatar } from "@/components/ui/member-avatar";
 import { EmptyState, LoadingState, RetryState } from "@/components/ui/states";
 import { listLeaderboard } from "@/lib/api/workspace";
 import { memberProfileHref } from "@/lib/username";
@@ -34,7 +35,7 @@ export default function LeaderboardPage() {
         <Card><CardContent className="leaderboard-list">
           {leaderboard.data.items.map((entry) => <Link className="leaderboard-entry" href={memberProfileHref({ id: entry.user_id, full_name: entry.full_name, username: entry.username })} key={entry.user_id}>
             <span className={`leaderboard-position leaderboard-position-${entry.position}`}>{entry.position <= 3 ? <Trophy size={17} /> : `#${entry.position}`}</span>
-            <span className="leaderboard-avatar" aria-hidden="true">{entry.full_name?.trim().charAt(0).toUpperCase() || "P"}</span>
+            <MemberAvatar src={entry.avatar_url} name={entry.full_name} size={40} />
             <strong>{entry.full_name || "PEC member"}</strong>
             <span className="leaderboard-score"><Award size={16} />{entry.score} pts</span>
           </Link>)}

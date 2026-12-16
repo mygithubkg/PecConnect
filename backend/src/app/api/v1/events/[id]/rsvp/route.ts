@@ -1,4 +1,5 @@
 import { withAuth } from "@/lib/auth";
+import { appCache } from "@/lib/cache";
 import { ApiError, assertSupabase } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/ratelimit";
 import { parseJson } from "@/lib/schemas";
@@ -20,5 +21,8 @@ export const POST = withAuth(async (request, { user }) => {
   if (result.error?.message.includes("full")) throw new ApiError(409, "EVENT_FULL", "This event has reached capacity");
   if (result.error?.message.includes("no longer accepting")) throw new ApiError(409, "EVENT_CLOSED", "This event is no longer accepting RSVPs");
   if (result.error) throw new ApiError(500, "EVENT_RSVP_FAILED", "Unable to update your RSVP");
-  return Response.json(assertSupabase(result));
+  const rsvp = assertSupabase(result);
+  appCache.invalidatePrefix("events:");
+  appCache.invalidatePrefix("home:");
+  return Response.json(rsvp);
 });

@@ -1,4 +1,4 @@
-import { withAuth } from "@/lib/auth";
+import { invalidateAuthCache, withAuth } from "@/lib/auth";
 import { assertSupabase } from "@/lib/errors";
 import { parseJson } from "@/lib/schemas";
 import { introductionSchema } from "@/schemas/me";
@@ -10,5 +10,7 @@ export const PUT = withAuth(async (request, { supabase, user }) => {
     .eq("id", user.id)
     .select("bio")
     .single();
-  return Response.json(assertSupabase(result));
+  const data = assertSupabase(result);
+  invalidateAuthCache(user.id);
+  return Response.json(data);
 });

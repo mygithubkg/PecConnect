@@ -1,4 +1,4 @@
-import { withRole } from "@/lib/auth";
+import { invalidateAuthCache, withRole } from "@/lib/auth";
 import { ApiError, assertSupabase } from "@/lib/errors";
 import { parseJson } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase";
@@ -22,5 +22,7 @@ export const POST = withRole(["moderator", "admin"], async (request, { user }) =
     if (message.includes("Action is not valid")) throw new ApiError(400, "INVALID_MODERATION_ACTION", "This action is not valid for the target type");
     throw new ApiError(409, "MODERATION_ACTION_FAILED", "Unable to apply this moderation action");
   }
-  return Response.json(assertSupabase(result), { status: 201 });
+  const data = assertSupabase(result);
+  if (input.target_type === "user") invalidateAuthCache(input.target_id);
+  return Response.json(data, { status: 201 });
 });

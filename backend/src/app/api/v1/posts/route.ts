@@ -1,4 +1,5 @@
 import { withAuth } from "@/lib/auth";
+import { appCache } from "@/lib/cache";
 import { ApiError, assertSupabase } from "@/lib/errors";
 import { enforceRateLimit, requestAddress } from "@/lib/ratelimit";
 import { parseJson, parseQuery } from "@/lib/schemas";
@@ -9,21 +10,25 @@ import { countLinks, detectContentFlags, isNewAccount } from "@/services/content
 const publicPostFields = "id,community_id,author_id,title,body,tags,is_anonymous,status,accepted_answer_id,view_count,created_at,updated_at";
 
 export const GET = withAuth(async (request, { supabase, user }) => {
-  await enforceRateLimit("search", `user:${user.id}`);
   const filters = parseQuery(request, postListQuerySchema);
-  let query = supabase.from("community_posts")
-    .select(publicPostFields)
-    .limit(filters.limit + 1);
-  if (filters.sort === "top") query = query.order("view_count", { ascending: false }).order("created_at", { ascending: false });
-  else query = query.order("created_at", { ascending: false });
-  if (filters.community_id) query = query.eq("community_id", filters.community_id);
-  if (filters.q) query = query.textSearch("search_vector", filters.q, { type: "websearch" });
-  if (filters.sort === "unanswered") query = query.is("accepted_answer_id", null).eq("status", "open");
-  if (filters.cursor) query = query.lt("created_at", filters.cursor);
-  const rows = assertSupabase(await query) ?? [];
-  const hasMore = rows.length > filters.limit;
-  const items = rows.slice(0, filters.limit);
-  return Response.json({ items, nextCursor: hasMore ? items[items.length - 1]?.created_at ?? null : null });
+  const queryKey = new URL(request.url).searchParams.toString();
+  const payload = await appCache.getOrSet(`posts:${user.id}:${queryKey}`, 15_000, async () => {
+    await enforceRateLimit("search", `user:${user.id}`);
+    let query = supabase.from("community_posts")
+      .select(publicPostFields)
+      .limit(filters.limit + 1);
+    if (filters.sort === "top") query = query.order("view_count", { ascending: false }).order("created_at", { ascending: false });
+    else query = query.order("created_at", { ascending: false });
+    if (filters.community_id) query = query.eq("community_id", filters.community_id);
+    if (filters.q) query = query.textSearch("search_vector", filters.q, { type: "websearch" });
+    if (filters.sort === "unanswered") query = query.is("accepted_answer_id", null).eq("status", "open");
+    if (filters.cursor) query = query.lt("created_at", filters.cursor);
+    const rows = assertSupabase(await query) ?? [];
+    const hasMore = rows.length > filters.limit;
+    const items = rows.slice(0, filters.limit);
+    return { items, nextCursor: hasMore ? items[items.length - 1]?.created_at ?? null : null };
+  });
+  return Response.json(payload);
 }, { querySchema: postListQuerySchema });
 
 export const POST = withAuth(async (request, { supabase, user, profile }) => {
@@ -50,5 +55,7 @@ export const POST = withAuth(async (request, { supabase, user, profile }) => {
     );
     assertSupabase(flagResult);
   }
+  appCache.invalidatePrefix("posts:");
+  appCache.invalidatePrefix("home:");
   return Response.json(post, { status: 201 });
 });

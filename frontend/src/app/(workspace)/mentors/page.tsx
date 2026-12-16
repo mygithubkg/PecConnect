@@ -18,6 +18,7 @@ export default function MentorsPage() {
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => listMembers({
       open_to_mentoring: "true",
+      exclude_self: "true",
       branch: branch || undefined,
       skill: skill || undefined,
       company: company || undefined,

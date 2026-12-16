@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BriefcaseBusiness, MapPin, Sparkles } from "lucide-react";
 import type { Member } from "@/lib/api/models";
+import { memberProfileHref } from "@/lib/username";
 
 function initials(name: string | null) {
   return name?.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "P";
@@ -12,7 +13,7 @@ export function MemberCard({ member }: Readonly<{ member: Member }>) {
       <div className="member-card-top">
         <span className="avatar-large" aria-hidden="true">{initials(member.full_name)}</span>
         <div className="member-card-identity">
-          <Link href={`/members/${member.id}`} className="member-name">{member.full_name || "PEC member"}</Link>
+          <Link href={memberProfileHref(member)} className="member-name">{member.full_name || "PEC member"}</Link>
           <p>{member.headline || `${member.member_type === "student" ? "Student" : "Alumnus"} · ${member.branch || "PEC"}`}</p>
         </div>
       </div>

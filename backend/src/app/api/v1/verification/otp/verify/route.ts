@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
-import { withAuth } from "@/lib/auth";
+import { invalidateAuthCache, withAuth } from "@/lib/auth";
 import { getEnv } from "@/lib/env";
 import { ApiError, assertSupabase, errorResponse } from "@/lib/errors";
 import { enforceRateLimit, requestAddress } from "@/lib/ratelimit";
@@ -37,6 +37,7 @@ export const POST = withAuth(async (request, { user, requestId }) => {
       p_email: email,
       p_ip: ipValue,
     }));
+    invalidateAuthCache(user.id);
     return Response.json({ is_verified: true, verification_method: "pec_email" });
   } catch (error) {
     return errorResponse(error, requestId);

@@ -1,4 +1,4 @@
-import { withAuth } from "@/lib/auth";
+import { invalidateAuthCache, withAuth } from "@/lib/auth";
 import { assertSupabase } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/ratelimit";
 import { parseJson } from "@/lib/schemas";
@@ -6,7 +6,9 @@ import { privacySchema } from "@/schemas/profile";
 
 export const GET = withAuth(async (_request, { supabase, user }) => {
   const result = await supabase.from("privacy_settings").select("*").eq("user_id", user.id).maybeSingle();
-  return Response.json(assertSupabase(result));
+  const data = assertSupabase(result);
+  invalidateAuthCache(user.id);
+  return Response.json(data);
 });
 
 export const PUT = withAuth(async (request, { supabase, user }) => {
@@ -16,5 +18,7 @@ export const PUT = withAuth(async (request, { supabase, user }) => {
     .upsert({ user_id: user.id, ...input }, { onConflict: "user_id" })
     .select("*")
     .single();
-  return Response.json(assertSupabase(result));
+  const data = assertSupabase(result);
+  invalidateAuthCache(user.id);
+  return Response.json(data);
 });

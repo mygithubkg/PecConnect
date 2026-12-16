@@ -5,6 +5,7 @@ const dateTime = z.string().datetime({ offset: true });
 
 export const profileSchema = z.object({
   id: z.string().uuid(),
+  username: z.string().optional(),
   full_name: nullableText,
   avatar_url: nullableText,
   headline: nullableText,
@@ -48,6 +49,7 @@ export const consentListSchema = z.object({ items: z.array(consentSchema) }).pas
 
 export const memberSchema = z.object({
   id: z.string().uuid(),
+  username: z.string().optional(),
   full_name: nullableText,
   avatar_url: nullableText,
   headline: nullableText,
@@ -273,6 +275,7 @@ export const recognitionSchema = z.object({
 export const leaderboardItemSchema = z.object({
   position: z.number().int(),
   user_id: z.string().uuid(),
+  username: z.string().optional(),
   full_name: nullableText,
   avatar_url: nullableText,
   score: z.number().int(),

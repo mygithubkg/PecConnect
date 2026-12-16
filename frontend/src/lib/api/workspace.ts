@@ -23,6 +23,7 @@ const emptyResponseSchema = z.undefined();
 const bareList = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item) }).passthrough();
 const introductionItemSchema = z.object({
   id: z.string().uuid(),
+  username: z.string().optional(),
   full_name: z.string().nullable(),
   avatar_url: z.string().nullable(),
   headline: z.string().nullable(),
@@ -48,14 +49,26 @@ export async function listMembers(query: {
   open_to_mentoring?: "true" | "false";
   open_to_referrals?: "true" | "false";
   open_to_chat?: "true" | "false";
+  exclude_self?: "true" | "false";
   limit?: number;
   cursor?: string;
 } = {}) {
-  return apiFetch(() => apiClient.GET("/api/v1/members", { params: { query } }), pagedListSchema(memberSchema));
+  const params = new URLSearchParams();
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined) params.set(key, String(value));
+  });
+  const search = params.toString();
+  return apiFetch(
+    async () => ({ response: await apiRequest(`/api/v1/members${search ? `?${search}` : ""}`, { method: "GET" }) }),
+    pagedListSchema(memberSchema),
+  );
 }
 
-export async function getMember(id: string) {
-  return apiFetch(() => apiClient.GET("/api/v1/members/{id}", { params: { path: { id } } }), memberSchema);
+export async function getMember(idOrUsername: string) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/members/{id}", { params: { path: { id: idOrUsername } } }),
+    memberSchema,
+  );
 }
 
 export async function getMemberSharedContext(id: string) {
@@ -760,5 +773,20 @@ export async function submitAppeal(input: { moderation_action_id: string; reason
       status: z.string(),
       created_at: z.string().datetime({ offset: true }),
     }).passthrough(),
+  );
+}
+
+const homeFeedSchema = z.object({
+  introductions: introductionsListSchema,
+  posts: pagedListSchema(postSchema),
+  mentors: pagedListSchema(memberSchema),
+  referrals: pagedListSchema(referralSchema),
+  events: pagedListSchema(eventSchema),
+}).passthrough();
+
+export async function getHomeFeed() {
+  return apiFetch(
+    async () => ({ response: await apiRequest("/api/v1/home", { method: "GET" }) }),
+    homeFeedSchema,
   );
 }

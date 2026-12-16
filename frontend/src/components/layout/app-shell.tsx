@@ -35,6 +35,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import type { Profile } from "@/lib/api/models";
 import { toast } from "sonner";
 import { listNotifications } from "@/lib/api/workspace";
+import { memberProfileHref } from "@/lib/username";
 
 const primaryNavigation = [
   { href: "/home", label: "Home", icon: Home },
@@ -86,7 +87,8 @@ function getSectionTitle(pathname: string): string {
   const match = routeTitles.find(
     (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`),
   );
-  return match?.title ?? "PECConnect";
+  if (match) return match.title;
+  return pathname.split("/").filter(Boolean).length === 1 ? "Member profile" : "PECConnect";
 }
 
 function initials(name: string | null): string {
@@ -234,7 +236,7 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
           <div className="sidebar-footer">
             <div className="sidebar-account-row">
               <Link
-                href={`/members/${profile.id}`}
+                href={memberProfileHref(profile)}
                 className="sidebar-profile-pill"
                 title={`${profile.full_name || "PEC Member"} — View profile`}
                 onClick={() => setMenuOpen(false)}

@@ -9,7 +9,8 @@ export function AppProviders({ children }: Readonly<{ children: React.ReactNode 
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 30_000,
+        staleTime: 60_000,
+        gcTime: 5 * 60_000,
         retry: (failureCount, error) => {
           if (error instanceof Error && "status" in error && error.status === 401) return false;
           return failureCount < 2;

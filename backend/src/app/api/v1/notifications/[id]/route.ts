@@ -1,4 +1,5 @@
 import { withAuth } from "@/lib/auth";
+import { appCache } from "@/lib/cache";
 import { ApiError, assertSupabase } from "@/lib/errors";
 import { parseJson } from "@/lib/schemas";
 import { notificationReadSchema } from "@/schemas/moderation";
@@ -15,5 +16,6 @@ export const PATCH = withAuth(async (request, { supabase, user }) => {
     .maybeSingle();
   const notification = assertSupabase(result);
   if (!notification) throw new ApiError(404, "NOTIFICATION_NOT_FOUND", "Notification not found");
+  appCache.invalidatePrefix(`notifications:${user.id}:`);
   return Response.json(notification);
 });

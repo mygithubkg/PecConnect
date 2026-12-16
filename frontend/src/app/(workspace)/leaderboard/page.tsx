@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, LoadingState, RetryState } from "@/components/ui/states";
 import { listLeaderboard } from "@/lib/api/workspace";
+import { memberProfileHref } from "@/lib/username";
 
 export default function LeaderboardPage() {
   const [period, setPeriod] = useState<"all_time" | "this_month">("all_time");
@@ -31,7 +32,7 @@ export default function LeaderboardPage() {
         <RetryState title="Couldn’t load the leaderboard" onRetry={() => void leaderboard.refetch()} />
       ) : leaderboard.data?.items.length ? (
         <Card><CardContent className="leaderboard-list">
-          {leaderboard.data.items.map((entry) => <Link className="leaderboard-entry" href={`/members/${entry.user_id}`} key={entry.user_id}>
+          {leaderboard.data.items.map((entry) => <Link className="leaderboard-entry" href={memberProfileHref({ id: entry.user_id, full_name: entry.full_name, username: entry.username })} key={entry.user_id}>
             <span className={`leaderboard-position leaderboard-position-${entry.position}`}>{entry.position <= 3 ? <Trophy size={17} /> : `#${entry.position}`}</span>
             <span className="leaderboard-avatar" aria-hidden="true">{entry.full_name?.trim().charAt(0).toUpperCase() || "P"}</span>
             <strong>{entry.full_name || "PEC member"}</strong>

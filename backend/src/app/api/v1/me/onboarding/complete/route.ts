@@ -1,4 +1,4 @@
-import { withAuth } from "@/lib/auth";
+import { invalidateAuthCache, withAuth } from "@/lib/auth";
 import { ApiError, assertSupabase } from "@/lib/errors";
 import { parseJson } from "@/lib/schemas";
 import { onboardingCompleteSchema } from "@/schemas/me";
@@ -24,5 +24,7 @@ export const POST = withAuth(async (request, { supabase, user }) => {
     .eq("id", user.id)
     .select("onboarding_completed")
     .single();
-  return Response.json(assertSupabase(result));
+  const data = assertSupabase(result);
+  invalidateAuthCache(user.id);
+  return Response.json(data);
 });

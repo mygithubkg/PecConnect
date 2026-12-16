@@ -14,8 +14,10 @@ export const memberListQuerySchema = z.object({
   open_to_mentoring: queryBoolean,
   open_to_referrals: queryBoolean,
   open_to_chat: queryBoolean,
+  exclude_self: queryBoolean,
   limit: z.coerce.number().int().min(1).max(100).default(30),
   cursor: z.string().uuid().optional(),
 }).strict();
 
 export const memberIdSchema = z.string().uuid();
+export const memberIdentifierSchema = z.string().trim().min(1).max(160);

@@ -27,8 +27,9 @@ import { EmptyState, LoadingState, RetryState } from "@/components/ui/states";
 import { MemberCard } from "@/features/members/member-card";
 import { getMyProfile, saveIntroduction } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
-import { listEvents, listIntroductions, listMembers, listPosts, listReferrals } from "@/lib/api/workspace";
+import { getHomeFeed, listIntroductions } from "@/lib/api/workspace";
 import { formatLocalDate } from "@/lib/dates";
+import { memberProfileHref } from "@/lib/username";
 import { cn } from "@/lib/utils";
 
 type HomeFeedTab = "all" | "introductions" | "questions" | "opportunities" | "events";
@@ -43,16 +44,14 @@ export default function HomePage() {
   const [draftOverride, setDraftOverride] = useState<string | null>(null);
 
   const profile = useQuery({ queryKey: ["me", "profile"], queryFn: getMyProfile });
-  const introductions = useInfiniteQuery({
-    queryKey: ["home", "introductions"],
-    initialPageParam: undefined as string | undefined,
+  const homeFeed = useQuery({ queryKey: ["home", "feed"], queryFn: getHomeFeed });
+  const olderIntroductions = useInfiniteQuery({
+    queryKey: ["home", "introductions", "more"],
+    initialPageParam: homeFeed.data?.introductions.nextCursor ?? undefined,
     queryFn: ({ pageParam }) => listIntroductions({ limit: 8, cursor: pageParam }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: false,
   });
-  const questions = useQuery({ queryKey: ["home", "questions"], queryFn: () => listPosts({ sort: "new", limit: 4 }) });
-  const mentors = useQuery({ queryKey: ["home", "mentors"], queryFn: () => listMembers({ open_to_mentoring: "true", limit: 3 }) });
-  const referrals = useQuery({ queryKey: ["home", "referrals"], queryFn: () => listReferrals({ limit: 3 }) });
-  const events = useQuery({ queryKey: ["home", "events"], queryFn: () => listEvents({ limit: 3 }) });
 
   const postIntro = useMutation({
     mutationFn: (text: string) => saveIntroduction(text),
@@ -60,7 +59,7 @@ export default function HomePage() {
       setDraftOverride(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["me", "profile"] }),
-        queryClient.invalidateQueries({ queryKey: ["home", "introductions"] }),
+        queryClient.invalidateQueries({ queryKey: ["home", "feed"] }),
         queryClient.invalidateQueries({ queryKey: ["introductions"] }),
       ]);
       toast.success("Your introduction is live in the PEC feed.");
@@ -81,11 +80,19 @@ export default function HomePage() {
   const hasIntroChanged = trimmedDraft !== currentBio.trim();
   const canSubmitIntro = trimmedDraft.length > 0 && hasIntroChanged && !postIntro.isPending;
 
-  const introItems = introductions.data?.pages.flatMap((page) => page.items) ?? [];
-  const questionItems = questions.data?.items ?? [];
-  const referralItems = referrals.data?.items ?? [];
-  const mentorItems = mentors.data?.items ?? [];
-  const eventItems = events.data?.items ?? [];
+  const baseIntros = homeFeed.data?.introductions.items ?? [];
+  const extraIntros = olderIntroductions.data?.pages.flatMap((page) => page.items) ?? [];
+  const seenIntroIds = new Set<string>();
+  const introItems = [...baseIntros, ...extraIntros].filter((item) => {
+    if (seenIntroIds.has(item.id)) return false;
+    seenIntroIds.add(item.id);
+    return true;
+  });
+
+  const questionItems = homeFeed.data?.posts.items ?? [];
+  const referralItems = homeFeed.data?.referrals.items ?? [];
+  const mentorItems = homeFeed.data?.mentors.items ?? [];
+  const eventItems = homeFeed.data?.events.items ?? [];
 
   const hasIntros = introItems.length > 0;
   const hasQuestions = questionItems.length > 0;
@@ -104,16 +111,16 @@ export default function HomePage() {
 
   const effectiveTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : "all";
   const visibleIntros = effectiveTab === "introductions" ? introItems : introItems.slice(0, 5);
+  const canLoadMoreIntros = Boolean(
+    olderIntroductions.data ? olderIntroductions.hasNextPage : homeFeed.data?.introductions.nextCursor,
+  );
 
-  const showIntroductions = (effectiveTab === "all" || effectiveTab === "introductions") && (hasIntros || introductions.isError);
-  const showQuestions = (effectiveTab === "all" || effectiveTab === "questions") && (hasQuestions || questions.isError);
-  const showReferrals = (effectiveTab === "all" || effectiveTab === "opportunities") && (hasReferrals || referrals.isError);
-  const showMentors = (effectiveTab === "all" || effectiveTab === "opportunities") && (hasMentors || mentors.isError);
-  const showEvents = (effectiveTab === "all" || effectiveTab === "events") && (hasEvents || events.isError);
-
+  const showIntroductions = (effectiveTab === "all" || effectiveTab === "introductions") && hasIntros;
+  const showQuestions = (effectiveTab === "all" || effectiveTab === "questions") && hasQuestions;
+  const showReferrals = (effectiveTab === "all" || effectiveTab === "opportunities") && hasReferrals;
+  const showMentors = (effectiveTab === "all" || effectiveTab === "opportunities") && hasMentors;
+  const showEvents = (effectiveTab === "all" || effectiveTab === "events") && hasEvents;
   const hasAnyFeedActivity = hasIntros || hasQuestions || hasOpportunities || hasEvents;
-  const anyFeedLoading = introductions.isLoading || questions.isLoading || referrals.isLoading || mentors.isLoading || events.isLoading;
-  const anyFeedError = introductions.isError || questions.isError || referrals.isError || mentors.isError || events.isError;
 
   return (
     <div className="home-page feature-page">
@@ -185,11 +192,13 @@ export default function HomePage() {
         </div>
       )}
 
-      {anyFeedLoading && !hasAnyFeedActivity && !anyFeedError && (
-        <LoadingState label="Loading recent PEC activity" />
+      {homeFeed.isLoading && <LoadingState label="Loading recent PEC activity" />}
+
+      {homeFeed.isError && (
+        <RetryState title="Couldn’t load your PEC feed" onRetry={() => void homeFeed.refetch()} />
       )}
 
-      {!anyFeedLoading && !hasAnyFeedActivity && !anyFeedError && (
+      {!homeFeed.isLoading && !homeFeed.isError && !hasAnyFeedActivity && (
         <EmptyState
           title="Nothing in the feed yet"
           message="Share a quick introduction above or join a PEC community to start the conversation."
@@ -206,59 +215,56 @@ export default function HomePage() {
             </div>
             <Button asChild variant="ghost"><Link href="/introductions">View all <ArrowRight /></Link></Button>
           </div>
-          {introductions.isError ? (
-            <RetryState title="Couldn’t load recent introductions" onRetry={() => void introductions.refetch()} />
-          ) : (
-            <div className="home-intro-stream card-surface">
-              {visibleIntros.map((member) => {
-                const roleText = member.member_type === "student" ? "Student" : "Alumnus";
-                const metaParts = [
-                  roleText,
-                  member.branch,
-                  member.graduation_year ? `Class of ${member.graduation_year}` : null,
-                ].filter(Boolean);
-                return (
-                  <article key={member.id} className="home-intro-item">
-                    <Link href={`/members/${member.id}`} className="avatar-large home-intro-avatar" aria-label={`View ${member.full_name || "member"} profile`}>
-                      {initials(member.full_name)}
-                    </Link>
-                    <div className="home-intro-content">
-                      <div className="home-intro-header">
-                        <div className="home-intro-author">
-                          <Link href={`/members/${member.id}`} className="member-name">
-                            {member.full_name || "PEC member"}
-                          </Link>
-                          <span className="home-intro-meta">{metaParts.join(" · ")}</span>
-                        </div>
-                        <time dateTime={member.created_at} className="home-intro-time">
-                          {formatLocalDate(member.created_at, "d MMM")}
-                        </time>
-                      </div>
-                      {member.headline && <p className="home-intro-headline">{member.headline}</p>}
-                      {member.bio && <p className="home-intro-message">{member.bio}</p>}
-                      <div className="home-intro-footer">
-                        <div className="member-card-details">
-                          {member.current_company && <span><Building2 size={14} aria-hidden="true" />{member.current_company}</span>}
-                          {member.city && <span><MapPin size={14} aria-hidden="true" />{member.city}</span>}
-                        </div>
-                        <Link href={`/members/${member.id}`} className="home-intro-link">
-                          View profile <ArrowRight size={14} aria-hidden="true" />
+          <div className="home-intro-stream card-surface">
+            {visibleIntros.map((member) => {
+              const roleText = member.member_type === "student" ? "Student" : "Alumnus";
+              const metaParts = [
+                roleText,
+                member.branch,
+                member.graduation_year ? `Class of ${member.graduation_year}` : null,
+              ].filter(Boolean);
+              const profileHref = memberProfileHref(member);
+              return (
+                <article key={member.id} className="home-intro-item">
+                  <Link href={profileHref} className="avatar-large home-intro-avatar" aria-label={`View ${member.full_name || "member"} profile`}>
+                    {initials(member.full_name)}
+                  </Link>
+                  <div className="home-intro-content">
+                    <div className="home-intro-header">
+                      <div className="home-intro-author">
+                        <Link href={profileHref} className="member-name">
+                          {member.full_name || "PEC member"}
                         </Link>
+                        <span className="home-intro-meta">{metaParts.join(" · ")}</span>
                       </div>
+                      <time dateTime={member.created_at} className="home-intro-time">
+                        {formatLocalDate(member.created_at, "d MMM")}
+                      </time>
                     </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-          {effectiveTab === "introductions" && introductions.hasNextPage && (
+                    {member.headline && <p className="home-intro-headline">{member.headline}</p>}
+                    {member.bio && <p className="home-intro-message">{member.bio}</p>}
+                    <div className="home-intro-footer">
+                      <div className="member-card-details">
+                        {member.current_company && <span><Building2 size={14} aria-hidden="true" />{member.current_company}</span>}
+                        {member.city && <span><MapPin size={14} aria-hidden="true" />{member.city}</span>}
+                      </div>
+                      <Link href={profileHref} className="home-intro-link">
+                        View profile <ArrowRight size={14} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          {effectiveTab === "introductions" && canLoadMoreIntros && (
             <Button
               className="load-more-button"
               variant="outline"
-              onClick={() => void introductions.fetchNextPage()}
-              disabled={introductions.isFetchingNextPage}
+              onClick={() => void olderIntroductions.fetchNextPage()}
+              disabled={olderIntroductions.isFetchingNextPage}
             >
-              {introductions.isFetchingNextPage ? "Loading…" : "Load older introductions"}
+              {olderIntroductions.isFetchingNextPage ? "Loading…" : "Load older introductions"}
             </Button>
           )}
         </section>
@@ -270,19 +276,15 @@ export default function HomePage() {
             <div><span className="eyebrow">From the PEC community</span><h2 id="questions-heading">Recent questions</h2></div>
             <Button asChild variant="ghost"><Link href="/communities">Explore communities <ArrowRight /></Link></Button>
           </div>
-          {questions.isError ? (
-            <RetryState title="Couldn’t load recent questions" onRetry={() => void questions.refetch()} />
-          ) : (
-            <div className="home-question-list">
-              {questionItems.map((post) => (
-                <Link className="home-question-card card-surface" key={post.id} href={`/communities/${post.community_id}/questions/${post.id}`}>
-                  <span className="home-feed-icon"><MessageCircleQuestion size={18} /></span>
-                  <span><strong>{post.title}</strong><small>{post.tags.join(" · ") || "Community question"}</small></span>
-                  <ArrowRight size={16} />
-                </Link>
-              ))}
-            </div>
-          )}
+          <div className="home-question-list">
+            {questionItems.map((post) => (
+              <Link className="home-question-card card-surface" key={post.id} href={`/communities/${post.community_id}/questions/${post.id}`}>
+                <span className="home-feed-icon"><MessageCircleQuestion size={18} /></span>
+                <span><strong>{post.title}</strong><small>{post.tags.join(" · ") || "Community question"}</small></span>
+                <ArrowRight size={16} />
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
@@ -292,21 +294,17 @@ export default function HomePage() {
             <div><span className="eyebrow">Opportunities from alumni</span><h2 id="referrals-heading">Recent referrals</h2></div>
             <Button asChild variant="ghost"><Link href="/referrals">View all referrals <ArrowRight /></Link></Button>
           </div>
-          {referrals.isError ? (
-            <RetryState title="Couldn’t load referrals" onRetry={() => void referrals.refetch()} />
-          ) : (
-            <div className="home-referral-list">
-              {referralItems.map((referral) => (
-                <Card key={referral.id}>
-                  <CardContent className="home-referral-item">
-                    <span className="home-feed-icon"><BriefcaseBusiness size={18} /></span>
-                    <div><strong>{referral.role_title}</strong><span>{referral.company} · {referral.location || "Location not specified"}</span></div>
-                    <Button asChild variant="outline" size="sm"><Link href={`/referrals/${referral.id}`}>Details</Link></Button>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+          <div className="home-referral-list">
+            {referralItems.map((referral) => (
+              <Card key={referral.id}>
+                <CardContent className="home-referral-item">
+                  <span className="home-feed-icon"><BriefcaseBusiness size={18} /></span>
+                  <div><strong>{referral.role_title}</strong><span>{referral.company} · {referral.location || "Location not specified"}</span></div>
+                  <Button asChild variant="outline" size="sm"><Link href={`/referrals/${referral.id}`}>Details</Link></Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </section>
       )}
 
@@ -316,11 +314,7 @@ export default function HomePage() {
             <div><span className="eyebrow">Learn from one another</span><h2 id="mentors-heading">Mentors open to connect</h2></div>
             <Button asChild variant="ghost"><Link href="/mentors">Browse mentors <ArrowRight /></Link></Button>
           </div>
-          {mentors.isError ? (
-            <RetryState title="Couldn’t load mentors" onRetry={() => void mentors.refetch()} />
-          ) : (
-            <div className="member-grid">{mentorItems.map((member) => <MemberCard key={member.id} member={member} />)}</div>
-          )}
+          <div className="member-grid">{mentorItems.map((member) => <MemberCard key={member.id} member={member} />)}</div>
         </section>
       )}
 
@@ -330,19 +324,15 @@ export default function HomePage() {
             <div><span className="eyebrow">Meet your community</span><h2 id="events-heading">Upcoming PEC events</h2></div>
             <Button asChild variant="ghost"><Link href="/events">Explore events <ArrowRight /></Link></Button>
           </div>
-          {events.isError ? (
-            <RetryState title="Couldn’t load upcoming events" onRetry={() => void events.refetch()} />
-          ) : (
-            <div className="home-question-list">
-              {eventItems.map((event) => (
-                <Link className="home-question-card card-surface" key={event.id} href="/events">
-                  <span className="home-feed-icon"><CalendarDays size={18} /></span>
-                  <span><strong>{event.title}</strong><small>{formatLocalDate(event.starts_at, "EEE, d MMM · h:mm a")} · {event.going_count ?? 0} going</small></span>
-                  <ArrowRight size={16} />
-                </Link>
-              ))}
-            </div>
-          )}
+          <div className="home-question-list">
+            {eventItems.map((event) => (
+              <Link className="home-question-card card-surface" key={event.id} href="/events">
+                <span className="home-feed-icon"><CalendarDays size={18} /></span>
+                <span><strong>{event.title}</strong><small>{formatLocalDate(event.starts_at, "EEE, d MMM · h:mm a")} · {event.going_count ?? 0} going</small></span>
+                <ArrowRight size={16} />
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 

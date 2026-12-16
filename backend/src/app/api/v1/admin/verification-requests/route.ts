@@ -1,5 +1,5 @@
 import { isIP } from "node:net";
-import { withRole } from "@/lib/auth";
+import { invalidateAuthCache, withRole } from "@/lib/auth";
 import { ApiError, assertSupabase } from "@/lib/errors";
 import { requestAddress } from "@/lib/ratelimit";
 import { parseJson, parseQuery } from "@/lib/schemas";
@@ -40,5 +40,6 @@ export const POST = withRole(["admin"], async (request, { user }) => {
     }
     throw new ApiError(500, "VERIFICATION_REVIEW_FAILED", "Unable to record the verification decision");
   }
+  invalidateAuthCache();
   return Response.json({ status: input.action });
 });

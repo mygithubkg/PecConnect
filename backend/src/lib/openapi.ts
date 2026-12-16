@@ -79,6 +79,7 @@ function registerRoute(
 
 registerRoute("get", "/api/health", "Health check", { public: true });
 registerRoute("get", "/api/v1/health", "Versioned health check", { public: true });
+registerRoute("get", "/api/v1/home", "Get aggregated home feed");
 registerRoute("get", "/api/v1/me", "Get own profile");
 registerRoute("patch", "/api/v1/me", "Update own profile", { body: profileUpdateSchema });
 registerRoute("delete", "/api/v1/me", "Delete own account");

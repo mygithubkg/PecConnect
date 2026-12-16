@@ -6,6 +6,7 @@ import { ArrowRight, BookOpenText, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, LoadingState, RetryState } from "@/components/ui/states";
 import { listIntroductions } from "@/lib/api/workspace";
+import { memberProfileHref } from "@/lib/username";
 
 function initials(name: string | null) {
   return name?.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "P";
@@ -38,7 +39,7 @@ export default function IntroductionsPage() {
               <div className="member-card-top">
                 <span className="avatar-large" aria-hidden="true">{initials(member.full_name)}</span>
                 <div className="member-card-identity">
-                  <Link href={`/members/${member.id}`} className="member-name">{member.full_name || "PEC member"}</Link>
+                  <Link href={memberProfileHref(member)} className="member-name">{member.full_name || "PEC member"}</Link>
                   <p>{member.headline || `${member.member_type === "student" ? "Student" : "Alumnus"}${member.branch ? ` · ${member.branch}` : ""}`}</p>
                 </div>
               </div>
@@ -48,7 +49,7 @@ export default function IntroductionsPage() {
                 {member.current_company && <span>{member.current_company}</span>}
                 {member.city && <span><MapPin size={15} />{member.city}</span>}
               </div>
-              <Button asChild variant="outline"><Link href={`/members/${member.id}`}>View profile <ArrowRight /></Link></Button>
+              <Button asChild variant="outline"><Link href={memberProfileHref(member)}>View profile <ArrowRight /></Link></Button>
             </article>
           ))}
         </div>

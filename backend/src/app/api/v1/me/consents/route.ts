@@ -1,12 +1,16 @@
+import { invalidateAuthCache, withAuth } from "@/lib/auth";
+import { appCache } from "@/lib/cache";
 import { getEnv } from "@/lib/env";
-import { withAuth } from "@/lib/auth";
 import { assertSupabase } from "@/lib/errors";
 import { parseJson } from "@/lib/schemas";
 import { consentSchema } from "@/schemas/profile";
 
 export const GET = withAuth(async (_request, { supabase, user }) => {
-  const result = await supabase.from("consents").select("document_type,version,accepted_at").eq("user_id", user.id);
-  return Response.json({ items: assertSupabase(result) });
+  const payload = await appCache.getOrSet(`consents:${user.id}`, 60_000, async () => {
+    const result = await supabase.from("consents").select("document_type,version,accepted_at").eq("user_id", user.id);
+    return { items: assertSupabase(result) };
+  });
+  return Response.json(payload);
 });
 
 export const POST = withAuth(async (request, { supabase, user }) => {
@@ -20,5 +24,6 @@ export const POST = withAuth(async (request, { supabase, user }) => {
     { user_id: user.id, document_type: input.document_type, version: input.version },
     { onConflict: "user_id,document_type,version", ignoreDuplicates: true },
   ).select("document_type,version,accepted_at");
+  invalidateAuthCache(user.id);
   return Response.json({ items: assertSupabase(result) }, { status: 201 });
 });

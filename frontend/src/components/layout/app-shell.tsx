@@ -162,8 +162,8 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
               title="PECConnect · Punjab Engineering College"
               onClick={() => setMenuOpen(false)}
             >
-              <PecOfficialLogo height={32} priority className="sidebar-logo-full" />
-              <PecCrestLogo size={34} className="sidebar-logo-compact" />
+              <PecOfficialLogo height={46} priority className="sidebar-logo-full" />
+              <PecCrestLogo size={36} className="sidebar-logo-compact" />
             </Link>
             <Button
               variant="ghost"

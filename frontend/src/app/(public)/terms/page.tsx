@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PecBrandLockup } from "@/components/brand/pec-brand";
 
 export const metadata: Metadata = {
   title: "Terms of use",
@@ -10,10 +10,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <main className="legal-page page-width">
-      <Link href="/login" className="brand-lockup">
-        <span className="brand-mark" aria-hidden="true">P</span>
-        <span><strong>PEC Connect</strong><small>Alumni network</small></span>
-      </Link>
+      <PecBrandLockup href="/login" />
       <article className="legal-card card-surface">
         <span className="eyebrow">Terms · Version {process.env.NEXT_PUBLIC_TERMS_VERSION ?? "1.0"}</span>
         <h1 className="page-heading">A few things that help this community work.</h1>

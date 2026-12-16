@@ -66,6 +66,9 @@ export default function MentorDetailPage() {
   const availableSlots = slots.data?.items.filter((slot) => !("is_booked" in slot && slot.is_booked)) ?? [];
   const reviewItems = reviews.data?.items ?? [];
   const zoneLabel = timeZone.replaceAll("_", " ");
+  const hasMentorStats = Boolean(
+    (stats.data?.sessions_completed ?? 0) > 0 || stats.data?.average_rating !== null,
+  );
 
   return (
     <div className="feature-page">
@@ -78,11 +81,13 @@ export default function MentorDetailPage() {
           </div>
           {mentor.bio && <section className="member-profile-section"><h2>About</h2><p>{mentor.bio}</p></section>}
           {mentor.skills.length > 0 && <section className="member-profile-section"><h2>Topics and skills</h2><div className="member-tags">{mentor.skills.map((skill) => <span key={skill}>{skill}</span>)}</div></section>}
-          <div className="mentor-stat-grid">
-            <div><strong>{stats.data?.average_rating?.toFixed(1) ?? "—"}</strong><span>Average rating</span></div>
-            <div><strong>{stats.data?.sessions_completed ?? 0}</strong><span>Sessions completed</span></div>
-            <div><strong>{stats.data ? `${Math.round(stats.data.response_rate)}%` : "—"}</strong><span>Response rate</span></div>
-          </div>
+          {hasMentorStats && (
+            <div className="mentor-stat-grid">
+              <div><strong>{stats.data?.average_rating?.toFixed(1) ?? "—"}</strong><span>Average rating</span></div>
+              <div><strong>{stats.data?.sessions_completed ?? 0}</strong><span>Sessions completed</span></div>
+              <div><strong>{stats.data ? `${Math.round(stats.data.response_rate)}%` : "—"}</strong><span>Response rate</span></div>
+            </div>
+          )}
           <ReportDialog targetType="user" targetId={mentor.id} />
         </CardContent>
       </Card>
@@ -112,9 +117,9 @@ export default function MentorDetailPage() {
         )}
       </section>
 
-      <section className="feature-section">
-        <div className="feature-results-heading"><h2>Reviews</h2><span>{reviewItems.length}</span></div>
-        {reviewItems.length === 0 ? <EmptyState title="No reviews yet" message="Reviews will appear after completed sessions." /> : (
+      {reviewItems.length > 0 && (
+        <section className="feature-section">
+          <div className="feature-results-heading"><h2>Reviews</h2><span>{reviewItems.length}</span></div>
           <div className="review-list">
             {reviewItems.map((review) => <Card key={review.id}><CardContent className="review-card">
               <span className="review-stars" aria-label={`${review.rating} out of 5 stars`}>{Array.from({ length: review.rating }, (_, index) => <Star key={index} size={15} fill="currentColor" />)}</span>
@@ -122,8 +127,8 @@ export default function MentorDetailPage() {
               <small className="form-help">{formatLocalDate(review.created_at)}</small>
             </CardContent></Card>)}
           </div>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

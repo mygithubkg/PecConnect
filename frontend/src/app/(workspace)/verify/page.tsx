@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState, RetryState } from "@/components/ui/states";
+import { PecBrandLockup } from "@/components/brand/pec-brand";
 import { getVerificationRequests, sendVerificationCode, submitVerificationRequest, verifyEmailCode } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 import { formatLocalDate } from "@/lib/dates";
@@ -125,7 +126,7 @@ export default function VerifyPage() {
   return (
     <main className="gate-page verify-page">
       <header className="gate-brand">
-        <span className="brand-lockup"><span className="brand-mark" aria-hidden="true">P</span><span><strong>PEC Connect</strong><small>Alumni network</small></span></span>
+        <PecBrandLockup />
       </header>
       <div className="gate-intro">
         <span className="eyebrow">PEC member verification</span>

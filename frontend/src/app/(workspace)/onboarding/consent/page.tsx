@@ -8,6 +8,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { PecBrandLockup } from "@/components/brand/pec-brand";
 import { acceptBothConsents } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/client";
 
@@ -44,10 +45,7 @@ export default function ConsentPage() {
   return (
     <main className="gate-page">
       <header className="gate-brand">
-        <Link href="/home" className="brand-lockup">
-          <span className="brand-mark" aria-hidden="true">P</span>
-          <span><strong>PEC Connect</strong><small>Alumni network</small></span>
-        </Link>
+        <PecBrandLockup href="/home" />
       </header>
       <Card className="gate-card consent-card">
         <CardHeader>

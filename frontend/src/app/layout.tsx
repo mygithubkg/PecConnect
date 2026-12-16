@@ -15,11 +15,11 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "PEC Connect",
-    template: "%s · PEC Connect",
+    default: "PECConnect",
+    template: "%s · PECConnect",
   },
-  description: "A private community for PEC students and alumni.",
-  applicationName: "PEC Connect",
+  description: "Official student and alumni network for Punjab Engineering College, Chandigarh.",
+  applicationName: "PECConnect",
   manifest: "/manifest.webmanifest",
   robots: {
     index: false,
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#253858",
+  themeColor: "#9E1B24",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

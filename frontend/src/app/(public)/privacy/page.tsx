@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PecBrandLockup } from "@/components/brand/pec-brand";
 
 export const metadata: Metadata = {
   title: "Privacy notice",
@@ -10,10 +10,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <main className="legal-page page-width">
-      <Link href="/login" className="brand-lockup">
-        <span className="brand-mark" aria-hidden="true">P</span>
-        <span><strong>PEC Connect</strong><small>Alumni network</small></span>
-      </Link>
+      <PecBrandLockup href="/login" />
       <article className="legal-card card-surface">
         <span className="eyebrow">Privacy · Version {process.env.NEXT_PUBLIC_PRIVACY_VERSION ?? "1.0"}</span>
         <h1 className="page-heading">Your details belong to you.</h1>

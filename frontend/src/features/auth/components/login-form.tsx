@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { PecBrandLockup } from "@/components/brand/pec-brand";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 export function LoginForm({
@@ -36,29 +37,38 @@ export function LoginForm({
     <main className="auth-page">
       <section className="auth-layout">
         <div className="auth-story">
-          <Link href="/login" className="brand-lockup" aria-label="PEC Connect sign in">
-            <span className="brand-mark" aria-hidden="true">P</span>
-            <span><strong>PEC Connect</strong><small>Alumni network</small></span>
-          </Link>
+          <PecBrandLockup
+            href="/login"
+            size="lg"
+            subtitle="Punjab Engineering College, Chandigarh"
+            showMotto
+            forceDarkSurface
+          />
           <div className="auth-story-copy">
-            <span className="eyebrow">One PEC community</span>
-            <h1>Good to see you again.</h1>
-            <p>A private place to find your people, share what you know, and keep PEC connections going.</p>
+            <span className="eyebrow">Est. 1921 · Official Campus & Alumni Network</span>
+            <h1>Where PEC students and alumni stay connected.</h1>
+            <p>
+              A verified institutional network for mentorship, referrals, academic guidance,
+              and lifelong connections across every Punjab Engineering College batch.
+            </p>
             <div className="auth-trust-note">
               <ShieldCheck size={19} aria-hidden="true" />
-              <span>Only verified PEC students and alumni can join.</span>
+              <span>Restricted to verified PEC Chandigarh students and alumni.</span>
             </div>
           </div>
-          <div className="auth-story-orbit" aria-hidden="true">
-            <span /><span /><span /><span />
+          <div className="auth-story-meta">
+            <span>Sector 12, Chandigarh</span>
+            <span>·</span>
+            <span>Deemed to be University</span>
           </div>
+          <div className="auth-story-orbit" aria-hidden="true" />
         </div>
 
         <div className="auth-card card-surface">
           <div>
-            <span className="eyebrow">Welcome back</span>
-            <h2>Sign in to your community</h2>
-            <p>Use a trusted account to continue securely.</p>
+            <span className="eyebrow">PECConnect Portal</span>
+            <h2>Sign in to your account</h2>
+            <p>Use your institutional or verified account to continue securely.</p>
           </div>
           {callbackFailed && (
             <div className="inline-alert" role="alert">
@@ -106,7 +116,7 @@ export function LoginForm({
         </div>
       </section>
       <footer className="auth-footer">
-        <span>PEC Connect is an independent community experience for PEC students and alumni.</span>
+        <span>PECConnect · Student & Alumni Network — Punjab Engineering College, Chandigarh.</span>
         <div><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link></div>
       </footer>
     </main>

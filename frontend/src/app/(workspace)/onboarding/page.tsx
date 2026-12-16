@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LoadingState, RetryState } from "@/components/ui/states";
+import { PecBrandLockup } from "@/components/brand/pec-brand";
 import {
   clearIntroduction,
   completeOnboarding,
@@ -339,7 +340,7 @@ export default function OnboardingPage() {
   return (
     <main className="gate-page onboarding-page">
       <header className="gate-brand">
-        <span className="brand-lockup"><span className="brand-mark" aria-hidden="true">P</span><span><strong>PEC Connect</strong><small>Alumni network</small></span></span>
+        <PecBrandLockup />
       </header>
       <Card className="gate-card onboarding-card">
         <CardHeader>

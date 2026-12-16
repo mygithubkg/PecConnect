@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "PEC Connect",
-    short_name: "PEC Connect",
-    description: "A private community for PEC students and alumni.",
+    name: "PECConnect — Punjab Engineering College",
+    short_name: "PECConnect",
+    description: "Official student and alumni network for Punjab Engineering College, Chandigarh.",
     start_url: "/home",
     display: "standalone",
-    background_color: "#f6f7fa",
-    theme_color: "#253858",
+    background_color: "#ffffff",
+    theme_color: "#9E1B24",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

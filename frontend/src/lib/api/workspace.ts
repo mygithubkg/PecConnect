@@ -1,8 +1,13 @@
 import { z } from "zod";
 import {
   availabilitySchema,
+  chatAttachmentUploadSchema,
+  chatMemberProfileSchema,
+  chatMessageSchema,
   commentSchema,
+  communityMemberSchema,
   communitySchema,
+  dmConversationSchema,
   eventSchema,
   experienceSchema,
   leaderboardItemSchema,
@@ -102,8 +107,14 @@ export async function listIntroductions(query: { limit?: number; cursor?: string
   return apiFetch(() => apiClient.GET("/api/v1/introductions", { params: { query } }), introductionsListSchema);
 }
 
-export async function listCommunities() {
-  return apiFetch(() => apiClient.GET("/api/v1/communities"), bareList(communitySchema));
+export async function listCommunities(query?: { include_archived?: "true" | "false" }) {
+  const cleanQuery = query?.include_archived === "true" || query?.include_archived === "false"
+    ? { include_archived: query.include_archived }
+    : undefined;
+  return apiFetch(
+    () => apiClient.GET("/api/v1/communities", cleanQuery ? { params: { query: cleanQuery } } : {}),
+    bareList(communitySchema).extend({ schema_ready: z.boolean().optional() }),
+  );
 }
 
 export async function createCommunity(input: {
@@ -148,15 +159,164 @@ export async function leaveCommunity(id: string) {
   return apiFetch(() => apiClient.DELETE("/api/v1/communities/{id}/membership", { params: { path: { id } } }), emptyResponseSchema);
 }
 
-export async function listCommunityMembers(id: string, query: { limit?: number; cursor?: string } = {}) {
-  const membershipSchema = z.object({
-    user_id: z.string().uuid(),
-    role: z.string(),
-    joined_at: z.string().datetime({ offset: true }),
-  }).passthrough();
+export async function listCommunityMembers(id: string, query: { q?: string; limit?: number; cursor?: string } = {}) {
   return apiFetch(
     () => apiClient.GET("/api/v1/communities/{id}/members", { params: { path: { id }, query } }),
-    pagedListSchema(membershipSchema),
+    pagedListSchema(communityMemberSchema),
+  );
+}
+
+export type ChatMessageInput = {
+  body: string;
+  reply_to_id?: string;
+  attachment_path?: string;
+  attachment_name?: string;
+  attachment_mime?: "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "application/pdf" | "text/plain" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  attachment_size?: number;
+};
+
+export async function listCommunityMessages(communityId: string, query: { limit?: number; cursor?: string } = {}) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/communities/{id}/messages", { params: { path: { id: communityId }, query } }),
+    pagedListSchema(chatMessageSchema),
+  );
+}
+
+export async function sendCommunityMessage(communityId: string, input: ChatMessageInput) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/communities/{id}/messages", { params: { path: { id: communityId } }, body: input }),
+    chatMessageSchema,
+  );
+}
+
+export async function editCommunityMessage(communityId: string, messageId: string, body: string) {
+  return apiFetch(
+    () => apiClient.PATCH("/api/v1/communities/{id}/messages/{messageId}", {
+      params: { path: { id: communityId, messageId } },
+      body: { body },
+    }),
+    chatMessageSchema,
+  );
+}
+
+export async function deleteCommunityMessage(communityId: string, messageId: string) {
+  return apiFetch(
+    () => apiClient.DELETE("/api/v1/communities/{id}/messages/{messageId}", {
+      params: { path: { id: communityId, messageId } },
+    }),
+    chatMessageSchema,
+  );
+}
+
+export async function markCommunityRead(communityId: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/communities/{id}/read", { params: { path: { id: communityId } } }),
+    z.object({ community_id: z.string().uuid(), last_read_at: z.string().datetime({ offset: true }) }).passthrough(),
+  );
+}
+
+export async function listDmConversations() {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/dms"),
+    bareList(dmConversationSchema).extend({ schema_ready: z.boolean().optional() }),
+  );
+}
+
+export async function createOrOpenDm(recipientId: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/dms", { body: { recipient_id: recipientId } }),
+    dmConversationSchema,
+  );
+}
+
+const dmMessagesPageSchema = pagedListSchema(chatMessageSchema).extend({
+  conversation: z.object({
+    id: z.string().uuid(),
+    peer_id: z.string().uuid(),
+    other_last_read_at: z.string().datetime({ offset: true }),
+    blocked_by_me: z.boolean(),
+    blocked_me: z.boolean(),
+  }).passthrough(),
+});
+
+export async function listDmMessages(conversationId: string, query: { limit?: number; cursor?: string } = {}) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/dms/{id}/messages", { params: { path: { id: conversationId }, query } }),
+    dmMessagesPageSchema,
+  );
+}
+
+export async function sendDmMessage(conversationId: string, input: ChatMessageInput) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/dms/{id}/messages", { params: { path: { id: conversationId } }, body: input }),
+    chatMessageSchema,
+  );
+}
+
+export async function editDmMessage(conversationId: string, messageId: string, body: string) {
+  return apiFetch(
+    () => apiClient.PATCH("/api/v1/dms/{id}/messages/{messageId}", {
+      params: { path: { id: conversationId, messageId } },
+      body: { body },
+    }),
+    chatMessageSchema,
+  );
+}
+
+export async function deleteDmMessage(conversationId: string, messageId: string) {
+  return apiFetch(
+    () => apiClient.DELETE("/api/v1/dms/{id}/messages/{messageId}", {
+      params: { path: { id: conversationId, messageId } },
+    }),
+    chatMessageSchema,
+  );
+}
+
+export async function markDmRead(conversationId: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/dms/{id}/read", { params: { path: { id: conversationId } } }),
+    z.object({ conversation_id: z.string().uuid(), last_read_at: z.string().datetime({ offset: true }) }).passthrough(),
+  );
+}
+
+export async function listBlocks() {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/blocks"),
+    bareList(z.object({
+      user_id: z.string().uuid(),
+      created_at: z.string().datetime({ offset: true }),
+      profile: chatMemberProfileSchema,
+    }).passthrough()),
+  );
+}
+
+export async function blockUser(userId: string) {
+  return apiFetch(
+    () => apiClient.POST("/api/v1/blocks", { body: { user_id: userId } }),
+    z.object({ blocker_id: z.string().uuid(), blocked_id: z.string().uuid() }).passthrough(),
+  );
+}
+
+export async function unblockUser(userId: string) {
+  return apiFetch(
+    () => apiClient.DELETE("/api/v1/blocks/{userId}", { params: { path: { userId } } }),
+    emptyResponseSchema,
+  );
+}
+
+export async function uploadChatAttachment(scope: "community" | "dm", targetId: string, file: File) {
+  const form = new FormData();
+  form.append("scope", scope);
+  form.append("target_id", targetId);
+  form.append("file", file);
+  const response = await apiRequest("/api/v1/chat/attachments/upload", { method: "POST", body: form });
+  return apiFetch(async () => ({ response }), chatAttachmentUploadSchema);
+}
+
+export async function getChatAttachmentUrl(scope: "community" | "dm", messageId: string) {
+  return apiFetch(
+    () => apiClient.GET("/api/v1/chat/attachments/url", { params: { query: { scope, message_id: messageId } } }),
+    z.object({ url: z.string().url(), expires_in: z.number().int() }),
   );
 }
 
@@ -489,6 +649,7 @@ const reportItemSchema = z.object({
   reporter_id: z.string().uuid(),
   target_type: z.string(),
   target_id: z.string().uuid(),
+  target_preview: z.string().nullable().optional(),
   reason: z.string(),
   details: z.string(),
   status: z.string(),
@@ -573,7 +734,7 @@ export async function resolveReport(report_id: string, status: "reviewing" | "re
 }
 
 export async function applyModerationAction(input: {
-  target_type: "user" | "profile" | "post" | "comment" | "referral";
+  target_type: "user" | "profile" | "post" | "comment" | "referral" | "community_message" | "dm_message";
   target_id: string;
   action: "hide" | "restore" | "warn" | "suspend" | "ban" | "unban" | "revoke_verification";
   reason: string;
@@ -593,7 +754,7 @@ export async function listAuditLogs(query: { entity?: string; action?: string; l
 }
 
 export async function submitReport(input: {
-  target_type: "user" | "post" | "comment" | "referral" | "profile";
+  target_type: "user" | "post" | "comment" | "referral" | "profile" | "community_message" | "dm_message";
   target_id: string;
   reason: "spam" | "harassment" | "fake_profile" | "inappropriate" | "scam" | "other";
   details: string;

@@ -41,7 +41,7 @@ import { ApiError } from "@/lib/api/client";
 import type { Profile } from "@/lib/api/models";
 import { toast } from "sonner";
 import { AVATAR_OPTIONS } from "@/lib/avatars";
-import { listNotifications } from "@/lib/api/workspace";
+import { listCommunities, listDmConversations, listNotifications } from "@/lib/api/workspace";
 import { memberProfileHref } from "@/lib/username";
 
 const primaryNavigation = [
@@ -125,8 +125,24 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
     queryFn: () => listNotifications({ unread: "true", limit: 30 }),
     staleTime: 30_000,
   });
+  const communitiesSummary = useQuery({
+    queryKey: ["communities"],
+    queryFn: () => listCommunities(),
+    staleTime: 30_000,
+  });
+  const dmsSummary = useQuery({
+    queryKey: ["dms"],
+    queryFn: () => listDmConversations(),
+    staleTime: 30_000,
+  });
   const unreadCount = unreadNotifications.data?.items.length ?? 0;
   const unreadLabel = unreadCount === 30 ? "30+" : String(unreadCount);
+  const unreadChatCount =
+    (communitiesSummary.data?.items ?? []).reduce((sum, item) => sum + (item.unread_count ?? 0), 0) +
+    (dmsSummary.data?.items ?? []).reduce((sum, item) => sum + (item.unread_count ?? 0), 0);
+  const unreadChatLabel = unreadChatCount > 99 ? "99+" : String(unreadChatCount);
+  const isCommunitiesWorkspace =
+    pathname === "/communities" || (pathname.startsWith("/communities/") && !pathname.includes("/questions/"));
   const sectionTitle = getSectionTitle(pathname);
 
   useEffect(() => {
@@ -164,7 +180,7 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
         />
       )}
 
-      <div className="x-shell-grid">
+      <div className={cn("x-shell-grid", isCommunitiesWorkspace && "x-shell-grid-wide")}>
         <aside className={cn("desktop-sidebar", menuOpen && "mobile-sidebar-open")} aria-label="Main navigation">
           <div className="sidebar-top-row">
             <Link
@@ -192,23 +208,28 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
             {primaryNavigation.map(({ href, label, icon: Icon }) => {
               const active = isActive(pathname, href);
               const isNotifications = href === "/notifications";
+              const isCommunities = href === "/communities";
+              const showBadge =
+                (isNotifications && unreadCount > 0) || (isCommunities && unreadChatCount > 0);
+              const badgeText = isNotifications ? unreadLabel : unreadChatLabel;
+              const badgeCount = isNotifications ? unreadCount : unreadChatCount;
               return (
                 <Link
                   key={href}
                   href={href}
                   title={label}
                   aria-current={active ? "page" : undefined}
-                  aria-label={isNotifications && unreadCount > 0 ? `${label}, ${unreadLabel} unread` : label}
+                  aria-label={showBadge ? `${label}, ${badgeCount} unread` : label}
                   className={cn("nav-link", active && "nav-link-active")}
                   onClick={() => setMenuOpen(false)}
                 >
                   <span className="nav-icon-wrap">
                     <Icon size={20} strokeWidth={active ? 2.35 : 1.9} aria-hidden="true" />
-                    {isNotifications && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
+                    {showBadge && <span className="nav-unread-dot" aria-hidden="true" />}
                   </span>
                   <span className="nav-label">{label}</span>
-                  {isNotifications && unreadCount > 0 && (
-                    <span className="nav-unread-pill" aria-hidden="true">{unreadLabel}</span>
+                  {showBadge && (
+                    <span className="nav-unread-pill" aria-hidden="true">{badgeText}</span>
                   )}
                 </Link>
               );
@@ -331,12 +352,12 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
             </div>
           </header>
 
-          <main id="main-content" className="main-content" tabIndex={-1}>
+          <main id="main-content" className={cn("main-content", isCommunitiesWorkspace && "main-content-chat")} tabIndex={-1}>
             {children}
           </main>
         </div>
 
-        <aside className="right-rail" aria-label="Search and PEC highlights">
+        {!isCommunitiesWorkspace && <aside className="right-rail" aria-label="Search and PEC highlights">
           <form
             className="global-search"
             role="search"
@@ -393,7 +414,7 @@ export function AppShell({ children, profile }: Readonly<{ children: React.React
             <Link href="/settings">Settings</Link>
             <span>PECConnect · Est. 1921</span>
           </footer>
-        </aside>
+        </aside>}
       </div>
 
       <nav className="mobile-tabbar" aria-label="Primary">

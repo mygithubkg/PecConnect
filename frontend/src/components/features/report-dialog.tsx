@@ -29,10 +29,14 @@ export function ReportDialog({
   targetType,
   targetId,
   label = "Report",
+  ariaLabel,
+  iconOnly = false,
 }: Readonly<{
-  targetType: "user" | "post" | "comment" | "referral" | "profile";
+  targetType: "user" | "post" | "comment" | "referral" | "profile" | "community_message" | "dm_message";
   targetId: string;
   label?: string;
+  ariaLabel?: string;
+  iconOnly?: boolean;
 }>) {
   const [open, setOpen] = useState(false);
   const form = useForm<ReportValues>({
@@ -50,14 +54,30 @@ export function ReportDialog({
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "We couldn’t submit your report."),
   });
 
+  const targetDisplay =
+    targetType === "user" || targetType === "profile"
+      ? "member"
+      : targetType === "community_message" || targetType === "dm_message"
+        ? "message"
+        : targetType;
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size="sm"><Flag size={15} />{label}</Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size={iconOnly ? "icon-sm" : "sm"}
+          aria-label={ariaLabel ?? (iconOnly ? `Report ${targetDisplay}` : undefined)}
+          title={ariaLabel ?? `Report ${targetDisplay}`}
+        >
+          <Flag size={15} aria-hidden="true" />
+          {!iconOnly && label}
+        </Button>
       </DialogTrigger>
       <DialogContent className="report-dialog">
         <DialogHeader>
-          <DialogTitle>Report this {targetType === "user" || targetType === "profile" ? "member" : targetType}</DialogTitle>
+          <DialogTitle>Report this {targetDisplay}</DialogTitle>
           <DialogDescription>Tell the moderation team what concerns you. Reports are private.</DialogDescription>
         </DialogHeader>
         <form className="form-stack" onSubmit={form.handleSubmit((values) => report.mutate(values))}>

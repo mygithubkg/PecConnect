@@ -1,14 +1,14 @@
 import { z } from "zod";
 
 export const reportCreateSchema = z.object({
-  target_type: z.enum(["user", "post", "comment", "referral", "profile"]),
+  target_type: z.enum(["user", "post", "comment", "referral", "profile", "community_message", "dm_message"]),
   target_id: z.string().uuid(),
   reason: z.enum(["spam", "harassment", "fake_profile", "inappropriate", "scam", "other"]),
   details: z.string().trim().max(5000).default(""),
 }).strict();
 
 export const moderationActionSchema = z.object({
-  target_type: z.enum(["user", "profile", "post", "comment", "referral"]),
+  target_type: z.enum(["user", "profile", "post", "comment", "referral", "community_message", "dm_message"]),
   target_id: z.string().uuid(),
   action: z.enum(["hide", "restore", "warn", "suspend", "ban", "unban", "revoke_verification"]),
   reason: z.string().trim().min(3).max(1000),

@@ -92,8 +92,105 @@ export const communitySchema = z.object({
   type: z.string(),
   visibility: z.enum(["verified_members", "private"]),
   created_by: z.string().uuid().nullable(),
+  is_archived: z.boolean().optional(),
+  created_at: dateTime,
+  is_member: z.boolean().optional(),
+  member_count: z.number().int().optional(),
+  unread_count: z.number().int().optional(),
+  last_message_at: nullableText.optional(),
+}).passthrough();
+export type Community = z.infer<typeof communitySchema>;
+
+export const chatMemberProfileSchema = z.object({
+  id: z.string().uuid(),
+  username: z.string(),
+  full_name: nullableText,
+  avatar_url: nullableText,
+  headline: nullableText,
+  member_type: z.enum(["student", "alumni"]).nullable(),
+  branch: nullableText,
+  graduation_year: z.number().int().nullable(),
+  current_year: z.number().int().nullable().optional(),
+  current_company: nullableText,
+  current_role: nullableText,
+  open_to_chat: z.boolean(),
+  is_discoverable: z.boolean(),
+}).passthrough();
+export type ChatMemberProfile = z.infer<typeof chatMemberProfileSchema>;
+
+export const communityMemberSchema = z.object({
+  user_id: z.string().uuid(),
+  role: z.string(),
+  joined_at: dateTime,
+  profile: chatMemberProfileSchema,
+}).passthrough();
+export type CommunityMember = z.infer<typeof communityMemberSchema>;
+
+export const chatMessageSenderSchema = z.object({
+  id: z.string().uuid(),
+  username: z.string(),
+  full_name: nullableText,
+  avatar_url: nullableText,
+  headline: nullableText,
+  member_type: z.enum(["student", "alumni"]).nullable(),
+}).passthrough();
+
+export const chatReplyPreviewSchema = z.object({
+  id: z.string().uuid(),
+  sender_id: z.string().uuid(),
+  sender_name: z.string(),
+  body: z.string(),
+  attachment_name: nullableText,
+  deleted_at: nullableText,
+}).passthrough();
+
+export const chatMessageSchema = z.object({
+  id: z.string().uuid(),
+  community_id: z.string().uuid().optional(),
+  conversation_id: z.string().uuid().optional(),
+  sender_id: z.string().uuid(),
+  recipient_id: z.string().uuid().optional(),
+  reply_to_id: z.string().uuid().nullable(),
+  body: z.string(),
+  attachment_path: nullableText,
+  attachment_name: nullableText,
+  attachment_mime: nullableText,
+  attachment_size: z.number().int().nullable(),
+  attachment_url: nullableText.optional(),
+  status: z.string(),
+  edited_at: nullableText,
+  deleted_at: nullableText,
+  created_at: dateTime,
+  updated_at: dateTime,
+  sender: chatMessageSenderSchema,
+  reply_to: chatReplyPreviewSchema.nullable(),
+}).passthrough();
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+export const dmConversationSchema = z.object({
+  id: z.string().uuid(),
+  peer_id: z.string().uuid(),
+  peer: chatMemberProfileSchema,
+  my_last_read_at: dateTime,
+  other_last_read_at: dateTime,
+  last_message_at: dateTime,
+  last_message_preview: z.string(),
+  last_message_sender_id: z.string().uuid().nullable(),
+  unread_count: z.number().int(),
+  blocked_by_me: z.boolean(),
+  blocked_me: z.boolean(),
   created_at: dateTime,
 }).passthrough();
+export type DmConversation = z.infer<typeof dmConversationSchema>;
+
+export const chatAttachmentUploadSchema = z.object({
+  attachment_path: z.string(),
+  attachment_name: z.string(),
+  attachment_mime: z.string(),
+  attachment_size: z.number().int(),
+  preview_url: nullableText,
+}).passthrough();
+export type ChatAttachmentUpload = z.infer<typeof chatAttachmentUploadSchema>;
 
 export const postSchema = z.object({
   id: z.string().uuid(),
@@ -160,6 +257,7 @@ export const privacySettingsSchema = z.object({
   open_to_mentoring: z.boolean(),
   open_to_referrals: z.boolean(),
   open_to_chat: z.boolean(),
+  allow_direct_messages: z.boolean().optional(),
   max_active_mentees: z.number().int(),
   max_chat_requests_per_week: z.number().int(),
   email_notifications: z.boolean(),

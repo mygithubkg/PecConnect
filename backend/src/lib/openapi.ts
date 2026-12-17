@@ -2,7 +2,21 @@ import { OpenAPIRegistry, OpenApiGeneratorV3, extendZodWithOpenApi } from "@aste
 import { z } from "zod";
 import { adminUserListQuerySchema, auditListQuerySchema, roleChangeSchema } from "@/schemas/admin";
 import { bookingCreateSchema, bookingTransitionSchema } from "@/schemas/booking";
-import { communityCreateSchema, communityMembersQuerySchema, communityUpdateSchema } from "@/schemas/community";
+import {
+  blockCreateSchema,
+  chatAttachmentUploadSchema,
+  chatAttachmentUrlQuerySchema,
+  chatMessageCreateSchema,
+  chatMessageUpdateSchema,
+  chatMessagesQuerySchema,
+  dmCreateSchema,
+} from "@/schemas/chat";
+import {
+  communitiesListQuerySchema,
+  communityCreateSchema,
+  communityMembersQuerySchema,
+  communityUpdateSchema,
+} from "@/schemas/community";
 import { introductionFeedQuerySchema } from "@/schemas/introduction";
 import { introductionSchema, onboardingCompleteSchema } from "@/schemas/me";
 import { memberListQuerySchema } from "@/schemas/members";
@@ -105,12 +119,36 @@ registerRoute("get", "/api/v1/members/{id}", "Get privacy-filtered member profil
 registerRoute("get", "/api/v1/members/{id}/shared-context", "Get shared communities and PEC context with a member");
 registerRoute("get", "/api/v1/members/{id}/recognition", "Get a member's reputation and badges");
 registerRoute("get", "/api/v1/leaderboard", "List community reputation rankings", { query: leaderboardQuerySchema });
-registerRoute("get", "/api/v1/communities", "List communities");
-registerRoute("post", "/api/v1/communities", "Create a community", { body: communityCreateSchema, success: 201 });
+registerRoute("get", "/api/v1/communities", "List communities", { query: communitiesListQuerySchema });
+registerRoute("post", "/api/v1/communities", "Create a community (admin only)", { body: communityCreateSchema, success: 201 });
 registerRoute("post", "/api/v1/communities/{id}/membership", "Join a community", { success: 201 });
 registerRoute("delete", "/api/v1/communities/{id}/membership", "Leave a community");
-registerRoute("get", "/api/v1/communities/{id}/members", "List community members", { query: communityMembersQuerySchema });
-registerRoute("patch", "/api/v1/communities/{id}", "Update or archive a community", { body: communityUpdateSchema });
+registerRoute("get", "/api/v1/communities/{id}/members", "List community members with privacy-filtered profiles", { query: communityMembersQuerySchema });
+registerRoute("patch", "/api/v1/communities/{id}", "Update or archive a community (admin only)", { body: communityUpdateSchema });
+registerRoute("get", "/api/v1/communities/{id}/messages", "List community real-time chat messages", { query: chatMessagesQuerySchema });
+registerRoute("post", "/api/v1/communities/{id}/messages", "Send a community chat message", { body: chatMessageCreateSchema, success: 201 });
+registerRoute("patch", "/api/v1/communities/{id}/messages/{messageId}", "Edit own community chat message", { body: chatMessageUpdateSchema });
+registerRoute("delete", "/api/v1/communities/{id}/messages/{messageId}", "Delete a community chat message");
+registerRoute("post", "/api/v1/communities/{id}/read", "Mark community chat messages as read");
+
+registerRoute("get", "/api/v1/dms", "List direct message conversations");
+registerRoute("post", "/api/v1/dms", "Start or open a 1-on-1 direct message conversation", { body: dmCreateSchema, success: 201 });
+registerRoute("get", "/api/v1/dms/{id}/messages", "List direct messages in a conversation", { query: chatMessagesQuerySchema });
+registerRoute("post", "/api/v1/dms/{id}/messages", "Send a direct message", { body: chatMessageCreateSchema, success: 201 });
+registerRoute("patch", "/api/v1/dms/{id}/messages/{messageId}", "Edit own direct message", { body: chatMessageUpdateSchema });
+registerRoute("delete", "/api/v1/dms/{id}/messages/{messageId}", "Delete a direct message");
+registerRoute("post", "/api/v1/dms/{id}/read", "Mark direct messages as read");
+
+registerRoute("get", "/api/v1/blocks", "List blocked members");
+registerRoute("post", "/api/v1/blocks", "Block a member from direct messaging", { body: blockCreateSchema, success: 201 });
+registerRoute("delete", "/api/v1/blocks/{userId}", "Unblock a member");
+
+registerRoute("post", "/api/v1/chat/attachments/upload", "Upload an attachment for community or direct chat", {
+  body: chatAttachmentUploadSchema,
+  bodyContentType: "multipart/form-data",
+  success: 201,
+});
+registerRoute("get", "/api/v1/chat/attachments/url", "Get a short-lived signed URL for a chat attachment", { query: chatAttachmentUrlQuerySchema });
 
 registerRoute("get", "/api/v1/posts", "List and search posts", { query: postListQuerySchema });
 registerRoute("post", "/api/v1/posts", "Create a community post", { body: postCreateSchema, success: 201 });

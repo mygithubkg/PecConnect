@@ -12,6 +12,11 @@ export class ApiError extends Error {
   }
 }
 
+export function isMissingDatabaseObjectError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883" || error.code === "42P01";
+}
+
 export function errorResponse(error: unknown, requestId: string): Response {
   if (error instanceof ZodError) {
     return Response.json(
@@ -38,6 +43,20 @@ export function errorResponse(error: unknown, requestId: string): Response {
 
 export function assertSupabase<T>(result: { data: T; error: { message: string; code?: string } | null }): T {
   if (result.error) {
+    console.error(
+      JSON.stringify({
+        event: "supabase_error",
+        code: result.error.code ?? null,
+        message: result.error.message,
+      }),
+    );
+    if (isMissingDatabaseObjectError(result.error)) {
+      throw new ApiError(
+        503,
+        "MIGRATION_REQUIRED",
+        "Database schema is missing required updates. Apply pending Supabase migrations and retry.",
+      );
+    }
     throw new ApiError(500, "DATABASE_ERROR", "The request could not be completed");
   }
   return result.data;

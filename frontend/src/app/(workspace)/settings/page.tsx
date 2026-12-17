@@ -23,6 +23,7 @@ import {
   updatePrivacySettings,
 } from "@/lib/api/auth";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { listBlocks, unblockUser } from "@/lib/api/workspace";
 
 const yearField = z.number().int().min(1950).max(2100).optional();
 const profileFormSchema = z.object({
@@ -56,6 +57,7 @@ const privacyFormSchema = z.object({
   open_to_mentoring: z.boolean(),
   open_to_referrals: z.boolean(),
   open_to_chat: z.boolean(),
+  allow_direct_messages: z.boolean(),
   max_active_mentees: z.number().int().min(0).max(50),
   max_chat_requests_per_week: z.number().int().min(0).max(50),
   email_notifications: z.boolean(),
@@ -73,6 +75,7 @@ const privacyDefaults: PrivacyFormValues = {
   open_to_mentoring: false,
   open_to_referrals: false,
   open_to_chat: false,
+  allow_direct_messages: true,
   max_active_mentees: 3,
   max_chat_requests_per_week: 5,
   email_notifications: true,
@@ -90,6 +93,18 @@ export default function SettingsPage() {
   const profile = useQuery({ queryKey: ["me", "profile"], queryFn: getMyProfile });
   const privacy = useQuery({ queryKey: ["me", "privacy"], queryFn: getPrivacySettings });
   const consents = useQuery({ queryKey: ["me", "consents"], queryFn: getMyConsents });
+  const blocks = useQuery({ queryKey: ["blocks"], queryFn: listBlocks });
+  const unblock = useMutation({
+    mutationFn: (userId: string) => unblockUser(userId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["blocks"] }),
+        queryClient.invalidateQueries({ queryKey: ["dms"] }),
+      ]);
+      toast.success("Member unblocked.");
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not unblock member."),
+  });
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
@@ -200,6 +215,7 @@ export default function SettingsPage() {
       open_to_mentoring: privacy.data.open_to_mentoring,
       open_to_referrals: privacy.data.open_to_referrals,
       open_to_chat: privacy.data.open_to_chat,
+      allow_direct_messages: privacy.data.allow_direct_messages ?? true,
       max_active_mentees: privacy.data.max_active_mentees,
       max_chat_requests_per_week: privacy.data.max_chat_requests_per_week,
       email_notifications: privacy.data.email_notifications,
@@ -273,6 +289,7 @@ export default function SettingsPage() {
           <label className="toggle-choice"><span><strong>Open to mentoring</strong><small>Let members know you may be available to mentor.</small></span><input type="checkbox" {...privacyForm.register("open_to_mentoring")} /></label>
           <label className="toggle-choice"><span><strong>Open to referrals</strong><small>Let members know you may be able to refer them.</small></span><input type="checkbox" {...privacyForm.register("open_to_referrals")} /></label>
           <label className="toggle-choice"><span><strong>Open to chat</strong><small>Show that you are open to a conversation.</small></span><input type="checkbox" {...privacyForm.register("open_to_chat")} /></label>
+          <label className="toggle-choice"><span><strong>Allow personal direct messages</strong><small>Let verified PEC members send you 1-on-1 messages inside Communities.</small></span><input type="checkbox" {...privacyForm.register("allow_direct_messages")} /></label>
           <div className="form-two-col">
             <label className="form-field"><span>Maximum active mentees</span><input className="field-control" type="number" min="0" max="50" {...privacyForm.register("max_active_mentees", { setValueAs: (value: string) => value === "" ? 0 : Number(value) })} /></label>
             <label className="form-field"><span>Maximum chat requests per week</span><input className="field-control" type="number" min="0" max="50" {...privacyForm.register("max_chat_requests_per_week", { setValueAs: (value: string) => value === "" ? 0 : Number(value) })} /></label>
@@ -287,6 +304,23 @@ export default function SettingsPage() {
         {(consents.data?.items ?? []).length === 0 ? <EmptyState title="No accepted consents found" message="You may need to accept the current terms when you return to your account." /> : (
           <div className="consent-history">
             {consents.data?.items.map((item) => <div key={`${item.document_type}-${item.version}`}><span>{item.document_type === "terms" ? "Terms of use" : "Privacy notice"} · v{item.version}</span><small>{item.accepted_at ? new Date(item.accepted_at).toLocaleDateString() : "Accepted"}</small></div>)}
+          </div>
+        )}
+      </CardContent></Card>
+
+      <Card><CardHeader><h2>Blocked members</h2><p>Members you blocked from sending you personal messages.</p></CardHeader><CardContent className="settings-card-content">
+        {(blocks.data?.items ?? []).length === 0 ? (
+          <EmptyState title="No blocked members" message="Anyone you block in Communities direct messaging will appear here." />
+        ) : (
+          <div className="consent-history">
+            {blocks.data?.items.map((item) => (
+              <div key={item.user_id}>
+                <span>{item.profile.full_name || "PEC member"}</span>
+                <Button type="button" size="sm" variant="outline" disabled={unblock.isPending} onClick={() => unblock.mutate(item.user_id)}>
+                  Unblock
+                </Button>
+              </div>
+            ))}
           </div>
         )}
       </CardContent></Card>

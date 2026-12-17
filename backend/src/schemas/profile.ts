@@ -43,6 +43,7 @@ export const privacySchema = z.object({
   open_to_mentoring: z.boolean(),
   open_to_referrals: z.boolean(),
   open_to_chat: z.boolean(),
+  allow_direct_messages: z.boolean().optional(),
   max_active_mentees: z.number().int().min(0).max(50),
   max_chat_requests_per_week: z.number().int().min(0).max(50),
   email_notifications: z.boolean(),

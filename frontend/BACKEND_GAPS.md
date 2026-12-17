@@ -11,8 +11,7 @@ This list records requested frontend behavior that cannot be completed without b
 - **Referral management:** `GET /api/v1/referrals/{id}` and a close-post operation are absent. Referral listing supports company, location, and job type filters, but not work mode or deadline. There are no endpoints for a user's own posts or application list.
 - **Reports and moderation notices:** users cannot retrieve their submitted report history or moderation notices/actions against their content.
 - **Notifications:** there is no dedicated unread-count endpoint, so the unread badge depends on the notifications list response.
-- **Say hi / chat:** there is no direct chat-request or say-hi endpoint.
-- **Community member details:** community member listing returns user IDs and roles, not privacy-filtered member profiles.
+- **Say hi / chat & community members:** implemented via `/api/v1/communities/[id]/messages`, `/api/v1/communities/[id]/members` (privacy-filtered profiles), `/api/v1/dms`, `/api/v1/blocks`, `/api/v1/chat/attachments/*`, and Supabase Realtime WebSockets.
 - **Phase 2 management:** placement/interview experiences, startup listings, event listings and RSVPs, resume-review requests, reputation, badges, and shared profile context have API support. There are no admin/moderator management screens for these new content types, and no profile-photo uploads.
 
 ## Contract and access issues

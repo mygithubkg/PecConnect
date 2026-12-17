@@ -3,12 +3,13 @@ import { Redis } from "@upstash/redis";
 import { ApiError } from "@/lib/errors";
 import { getEnv } from "@/lib/env";
 
-export type RateLimitGroup = "otp" | "write" | "write_new" | "search" | "booking" | "report";
+export type RateLimitGroup = "otp" | "write" | "write_new" | "chat" | "search" | "booking" | "report";
 
 const policy: Record<RateLimitGroup, { requests: number; window: `${number} ${"s" | "m" | "h"}` }> = {
   otp: { requests: 5, window: "1 h" },
   write: { requests: 12, window: "1 m" },
   write_new: { requests: 5, window: "1 m" },
+  chat: { requests: 30, window: "1 m" },
   search: { requests: 60, window: "1 m" },
   booking: { requests: 5, window: "1 h" },
   report: { requests: 5, window: "1 h" },

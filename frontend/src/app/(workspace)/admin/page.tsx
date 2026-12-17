@@ -5,10 +5,12 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import {
   Activity,
   Archive,
+  ArchiveRestore,
   BarChart3,
   Check,
   FileCheck2,
   Flag,
+  Pencil,
   Plus,
   Shield,
   UsersRound,
@@ -37,8 +39,25 @@ import {
 
 type AdminTab = "overview" | "verification" | "reports" | "users" | "communities" | "audit";
 
-function targetType(value: string): "user" | "profile" | "post" | "comment" | "referral" | null {
-  return value === "user" || value === "profile" || value === "post" || value === "comment" || value === "referral" ? value : null;
+type ModerationTargetType =
+  | "user"
+  | "profile"
+  | "post"
+  | "comment"
+  | "referral"
+  | "community_message"
+  | "dm_message";
+
+function targetType(value: string): ModerationTargetType | null {
+  return value === "user" ||
+    value === "profile" ||
+    value === "post" ||
+    value === "comment" ||
+    value === "referral" ||
+    value === "community_message" ||
+    value === "dm_message"
+    ? value
+    : null;
 }
 
 function useAdminPages() {
@@ -76,9 +95,9 @@ function useAdminPages() {
     enabled: Boolean(canModerate && tab === "reports"),
   });
   const communities = useQuery({
-    queryKey: ["communities"],
-    queryFn: listCommunities,
-    enabled: Boolean(canModerate && tab === "communities"),
+    queryKey: ["admin", "communities"],
+    queryFn: () => listCommunities({ include_archived: "true" }),
+    enabled: Boolean(isAdmin && tab === "communities"),
   });
   const audit = useInfiniteQuery({
     queryKey: ["admin", "audit"],
@@ -119,7 +138,7 @@ function useAdminPages() {
   });
   const moderation = useMutation({
     mutationFn: (input: {
-      target_type: "user" | "profile" | "post" | "comment" | "referral";
+      target_type: ModerationTargetType;
       target_id: string;
       action: "hide" | "restore" | "warn" | "suspend" | "ban" | "unban" | "revoke_verification";
       reason: string;
@@ -136,10 +155,26 @@ function useAdminPages() {
     onSuccess: refreshAdminData,
     onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not change this role."),
   });
-  const archiveCommunity = useMutation({
-    mutationFn: (id: string) => updateCommunity(id, { is_archived: true }),
-    onSuccess: refreshAdminData,
-    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not archive this community."),
+  const updateCommunityMutation = useMutation({
+    mutationFn: ({
+      id,
+      input,
+    }: {
+      id: string;
+      input: {
+        name?: string;
+        slug?: string;
+        description?: string;
+        type?: "general" | "branch" | "batch" | "placements" | "startups" | "custom";
+        visibility?: "verified_members" | "private";
+        is_archived?: boolean;
+      };
+    }) => updateCommunity(id, input),
+    onSuccess: async () => {
+      await refreshAdminData();
+      toast.success("Community updated.");
+    },
+    onError: (error) => toast.error(error instanceof ApiError ? error.message : "Could not update this community."),
   });
   const createCommunityMutation = useMutation({
     mutationFn: (input: { name: string; slug: string; description: string; type: "general" | "branch" | "batch" | "placements" | "startups" | "custom"; visibility: "verified_members" | "private" }) => createCommunity(input),
@@ -156,7 +191,7 @@ function useAdminPages() {
       { id: "verification", label: "Verification", icon: FileCheck2, roles: ["admin"] },
       { id: "reports", label: "Reports", icon: Flag, roles: ["admin", "moderator"] },
       { id: "users", label: "Users", icon: UsersRound, roles: ["admin"] },
-      { id: "communities", label: "Communities", icon: UsersRound, roles: ["admin", "moderator"] },
+      { id: "communities", label: "Communities", icon: UsersRound, roles: ["admin"] },
       { id: "audit", label: "Audit log", icon: Activity, roles: ["admin"] },
     ];
     return all.filter((item) => {
@@ -193,7 +228,7 @@ function useAdminPages() {
     reportDecision,
     moderation,
     roleChange,
-    archiveCommunity,
+    updateCommunityMutation,
     createCommunityMutation,
     tabs,
   };
@@ -274,7 +309,7 @@ function ReportsQueue({ admin }: Readonly<{ admin: AdminState }>) {
     {items.length === 0 ? <EmptyState title="No reports in this queue" message="There are no reports with this status." /> : items.map((item) => {
       const safeTarget = targetType(item.target_type);
       return <Card key={item.id}><CardContent className="admin-item-card">
-        <div><span className="eyebrow">{item.reason.replaceAll("_", " ")} · {item.target_type}</span><h3>Reported content</h3><p>{item.details || "No additional details."}</p><small>Target ID: {item.target_id} · report ID: {item.id}</small><small>Context preview isn’t included in the backend report response.</small></div>
+        <div><span className="eyebrow">{item.reason.replaceAll("_", " ")} · {item.target_type.replaceAll("_", " ")}</span><h3>Reported content</h3><p>{item.details || "No additional details."}</p>{item.target_preview && <p className="report-preview-quote">“{item.target_preview}”</p>}<small>Target ID: {item.target_id} · report ID: {item.id}</small>{!item.target_preview && <small>Context preview isn’t included for this target type.</small>}</div>
         <div className="admin-item-actions">
           {item.status === "open" && <Button variant="outline" onClick={() => admin.reportDecision.mutate({ id: item.id, status: "reviewing" })}>Mark reviewing</Button>}
           <label className="form-field"><span>Resolution or action reason</span><input className="field-control" maxLength={1000} value={admin.moderationReason} onChange={(event) => admin.setModerationReason(event.target.value)} /></label>
@@ -331,6 +366,10 @@ function UsersQueue({ admin }: Readonly<{ admin: AdminState }>) {
 }
 
 function CommunityManager({ admin }: Readonly<{ admin: AdminState }>) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  if (!admin.isAdmin) {
+    return <EmptyState title="Admin access required" message="Fixed communities are managed strictly by administrators." />;
+  }
   const items = admin.communities.data?.items ?? [];
   function createFromForm(form: HTMLFormElement) {
     const data = new FormData(form);
@@ -343,20 +382,65 @@ function CommunityManager({ admin }: Readonly<{ admin: AdminState }>) {
       return;
     }
     admin.createCommunityMutation.mutate({ name, slug, description: data.get("description")?.toString() ?? "", type, visibility });
+    form.reset();
+  }
+  function updateFromForm(communityId: string, form: HTMLFormElement) {
+    const data = new FormData(form);
+    const name = data.get("name")?.toString().trim() ?? "";
+    const slug = (data.get("slug")?.toString().trim() || name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const type = data.get("type")?.toString();
+    const visibility = data.get("visibility")?.toString();
+    if (!name || !(type === "general" || type === "branch" || type === "batch" || type === "placements" || type === "startups" || type === "custom") || !(visibility === "verified_members" || visibility === "private")) {
+      toast.error("Add a valid name, type, and visibility.");
+      return;
+    }
+    admin.updateCommunityMutation.mutate(
+      { id: communityId, input: { name, slug, description: data.get("description")?.toString() ?? "", type, visibility } },
+      { onSuccess: () => setEditingId(null) },
+    );
   }
   if (admin.communities.isLoading) return <LoadingState label="Loading communities" />;
   if (admin.communities.isError) return <RetryState title="Couldn’t load communities" onRetry={() => void admin.communities.refetch()} />;
   return <section className="admin-section">
-    <Card><CardHeader><h2>Create a community</h2></CardHeader><CardContent>
+    <Card><CardHeader><h2>Create a fixed community</h2></CardHeader><CardContent>
       <form className="form-stack" onSubmit={(event) => { event.preventDefault(); createFromForm(event.currentTarget); }}>
         <div className="form-two-col"><label className="form-field"><span>Name</span><input className="field-control" name="name" required maxLength={120} /></label><label className="form-field"><span>Slug (optional)</span><input className="field-control" name="slug" maxLength={80} /></label></div>
         <label className="form-field"><span>Description</span><textarea className="field-control field-textarea" name="description" rows={3} maxLength={2000} /></label>
-        <div className="form-two-col"><label className="form-field"><span>Type</span><select className="field-control" name="type"><option value="general">General</option><option value="branch">Branch</option><option value="batch">Batch</option><option value="placements">Placements</option><option value="startups">Startups</option><option value="custom">Custom</option></select></label><label className="form-field"><span>Visibility</span><select className="field-control" name="visibility"><option value="verified_members">Verified members</option><option value="private">Private</option></select></label></div>
+        <div className="form-two-col"><label className="form-field"><span>Type</span><select className="field-control" name="type"><option value="general">General</option><option value="branch">Branch</option><option value="batch">Batch</option><option value="placements">Placements</option><option value="startups">Startups</option><option value="custom">Custom</option></select></label><label className="form-field"><span>Visibility</span><select className="field-control" name="visibility"><option value="verified_members">Verified members (open join)</option><option value="private">Private</option></select></label></div>
         <Button type="submit" disabled={admin.createCommunityMutation.isPending}><Plus /> Create community</Button>
       </form>
     </CardContent></Card>
-    <div className="feature-results-heading"><h2>Active communities</h2><span>{items.length}</span></div>
-    {items.length === 0 ? <EmptyState title="No communities" message="Create the first community above." /> : items.map((community) => <Card key={community.id}><CardContent className="admin-item-card"><div><h3>{community.name}</h3><p>{community.type} · {community.visibility}</p><small>{community.description || "No description"}</small></div><Button variant="outline" disabled={admin.archiveCommunity.isPending} onClick={() => admin.archiveCommunity.mutate(community.id)}><Archive /> Archive</Button></CardContent></Card>)}
+    <div className="feature-results-heading"><h2>Managed communities</h2><span>{items.length}</span></div>
+    {items.length === 0 ? <EmptyState title="No communities" message="Create the first community above." /> : items.map((community) => (
+      <Card key={community.id}><CardContent className="admin-item-card">
+        {editingId === community.id ? (
+          <form className="form-stack" style={{ width: "100%" }} onSubmit={(event) => { event.preventDefault(); updateFromForm(community.id, event.currentTarget); }}>
+            <div className="form-two-col"><label className="form-field"><span>Name</span><input className="field-control" name="name" defaultValue={community.name} required maxLength={120} /></label><label className="form-field"><span>Slug</span><input className="field-control" name="slug" defaultValue={community.slug} maxLength={80} /></label></div>
+            <label className="form-field"><span>Description</span><textarea className="field-control field-textarea" name="description" defaultValue={community.description} rows={2} maxLength={2000} /></label>
+            <div className="form-two-col"><label className="form-field"><span>Type</span><select className="field-control" name="type" defaultValue={community.type}><option value="general">General</option><option value="branch">Branch</option><option value="batch">Batch</option><option value="placements">Placements</option><option value="startups">Startups</option><option value="custom">Custom</option></select></label><label className="form-field"><span>Visibility</span><select className="field-control" name="visibility" defaultValue={community.visibility}><option value="verified_members">Verified members (open join)</option><option value="private">Private</option></select></label></div>
+            <div className="admin-action-buttons">
+              <Button type="submit" disabled={admin.updateCommunityMutation.isPending}>Save changes</Button>
+              <Button type="button" variant="ghost" onClick={() => setEditingId(null)}>Cancel</Button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div><h3>{community.name} {community.is_archived && "(Archived)"}</h3><p>{community.type} · {community.visibility} · {community.member_count ?? 0} members</p><small>{community.description || "No description"}</small></div>
+            <div className="admin-action-buttons">
+              <Button type="button" variant="outline" onClick={() => setEditingId(community.id)}><Pencil size={15} /> Edit</Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={admin.updateCommunityMutation.isPending}
+                onClick={() => admin.updateCommunityMutation.mutate({ id: community.id, input: { is_archived: !community.is_archived } })}
+              >
+                {community.is_archived ? <><ArchiveRestore size={15} /> Restore</> : <><Archive size={15} /> Archive</>}
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent></Card>
+    ))}
   </section>;
 }
 

@@ -11,6 +11,7 @@ import {
   ExternalLink,
   GraduationCap,
   MapPin,
+  MessageSquare,
   Pencil,
   Send,
   ShieldCheck,
@@ -180,8 +181,13 @@ export function MemberProfileView({
                 </Button>
               ) : (
                 <>
+                  <Button asChild size="sm">
+                    <Link href={`/communities?peer=${encodeURIComponent(person.id)}`}>
+                      <MessageSquare size={14} /> Message
+                    </Link>
+                  </Button>
                   {person.open_to_mentoring && (
-                    <Button asChild size="sm">
+                    <Button asChild variant="outline" size="sm">
                       <Link href="/mentors">Explore mentoring</Link>
                     </Button>
                   )}
